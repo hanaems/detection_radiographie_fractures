@@ -1,5 +1,5 @@
 """Gestion base de données PostgreSQL"""
-from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Float, Text, ForeignKey
+from sqlalchemy import create_engine, Column, Integer, String, Boolean, DateTime, Float, Text, ForeignKey, Date, Enum
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
 from datetime import datetime
@@ -7,56 +7,127 @@ from config import settings
 
 Base = declarative_base()
 
-# Table Users
+# ══════════════════════════════════════════════════════════════════════════════
+# TABLE USERS (médecins)
+# ══════════════════════════════════════════════════════════════════════════════
 class User(Base):
     __tablename__ = "users"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    username = Column(String(50), unique=True, nullable=False, index=True)
-    email = Column(String(100), unique=True, nullable=False, index=True)
+
+    id            = Column(Integer, primary_key=True, index=True)
+    username      = Column(String(50), unique=True, nullable=False, index=True)
+    email         = Column(String(100), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=False)
-    first_name = Column(String(50))
-    last_name = Column(String(50))
-    phone = Column(String(20))
-    speciality = Column(String(100))
-    address = Column(Text)
-    rpps = Column(String(50))
-    photo = Column(Text)  # base64 encoded image
-    role = Column(String(20), default="doctor")  # doctor, admin
-    is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    last_login = Column(DateTime)
-    
-    analyses = relationship("Analysis", back_populates="user")
+    first_name    = Column(String(50))
+    last_name     = Column(String(50))
+    phone         = Column(String(20))
+    speciality    = Column(String(100))
+    address       = Column(Text)
+    rpps          = Column(String(50))
+    photo         = Column(Text)
+    role          = Column(String(20), default="doctor")
+    is_active     = Column(Boolean, default=True)
+    created_at    = Column(DateTime, default=datetime.utcnow)
+    last_login    = Column(DateTime)
 
-# Table Analyses
-class Analysis(Base):
-    __tablename__ = "analyses"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    image_filename = Column(String(255), nullable=False)
-    model_type = Column(String(20), nullable=False)  # efficientnet, yolo, combined
-    result = Column(String(50), nullable=False)
-    confidence = Column(Float)
-    has_fracture = Column(Boolean)
-    detections = Column(Text)  # JSON string
-    analysis_date = Column(DateTime, default=datetime.utcnow)
-    notes = Column(Text)
-    
-    user = relationship("User", back_populates="analyses")
+    patients  = relationship("Patient",  back_populates="doctor")
+    examens   = relationship("Examen",   back_populates="doctor")
 
-# Connexion
+# ══════════════════════════════════════════════════════════════════════════════
+# TABLE PATIENTS
+# ══════════════════════════════════════════════════════════════════════════════
+class Patient(Base):
+    __tablename__ = "patients"
+
+    id                = Column(Integer, primary_key=True, index=True)
+    doctor_id         = Column(Integer, ForeignKey("users.id"), nullable=False)
+    first_name        = Column(String(100), nullable=False)
+    last_name         = Column(String(100), nullable=False)
+    date_naissance    = Column(Date)
+    sexe              = Column(String(10))   # M / F
+    telephone         = Column(String(20))
+    adresse           = Column(Text)
+    antecedents       = Column(Text)
+    created_at        = Column(DateTime, default=datetime.utcnow)
+
+    doctor  = relationship("User",   back_populates="patients")
+    examens = relationship("Examen", back_populates="patient", cascade="all, delete-orphan")
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TABLE EXAMENS
+# ══════════════════════════════════════════════════════════════════════════════
+class Examen(Base):
+    __tablename__ = "examens"
+
+    id               = Column(Integer, primary_key=True, index=True)
+    patient_id       = Column(Integer, ForeignKey("patients.id"), nullable=False)
+    doctor_id        = Column(Integer, ForeignKey("users.id"),    nullable=False)
+    partie_corps     = Column(String(100))
+    date_examen      = Column(Date, default=datetime.utcnow)
+    urgent           = Column(Boolean, default=False)
+    # statut : en_attente | en_analyse | analyse_terminee | en_validation | valide | rejete
+    statut           = Column(String(30), default="en_attente")
+    image_path       = Column(Text)       # chemin fichier
+    image_originale  = Column(Text)       # base64
+    image_annotee    = Column(Text)       # base64 avec bounding boxes YOLO
+    created_at       = Column(DateTime, default=datetime.utcnow)
+
+    patient    = relationship("Patient",    back_populates="examens")
+    doctor     = relationship("User",       back_populates="examens")
+    ai_result  = relationship("AIResult",   back_populates="examen", uselist=False, cascade="all, delete-orphan")
+    validation = relationship("Validation", back_populates="examen", uselist=False, cascade="all, delete-orphan")
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TABLE RÉSULTATS IA
+# ══════════════════════════════════════════════════════════════════════════════
+class AIResult(Base):
+    __tablename__ = "ai_results"
+
+    id                   = Column(Integer, primary_key=True, index=True)
+    examen_id            = Column(Integer, ForeignKey("examens.id"), nullable=False, unique=True)
+    # EfficientNet
+    eff_prediction       = Column(String(20))   # Fracture / Normal
+    eff_confidence       = Column(Float)
+    eff_prob_fracture    = Column(Float)
+    eff_prob_normal      = Column(Float)
+    # YOLO
+    yolo_nb_detections   = Column(Integer, default=0)
+    yolo_has_fracture    = Column(Boolean, default=False)
+    yolo_detections_json = Column(Text)         # JSON liste détections
+    # Accord
+    accord               = Column(Boolean)      # True si les deux s'accordent
+    created_at           = Column(DateTime, default=datetime.utcnow)
+
+    examen = relationship("Examen", back_populates="ai_result")
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TABLE VALIDATION MÉDECIN
+# ══════════════════════════════════════════════════════════════════════════════
+class Validation(Base):
+    __tablename__ = "validations"
+
+    id               = Column(Integer, primary_key=True, index=True)
+    examen_id        = Column(Integer, ForeignKey("examens.id"), nullable=False, unique=True)
+    # Décision : confirme | corrige | rejete
+    decision         = Column(String(20), nullable=False)
+    fracture_finale  = Column(Boolean)          # verdict final du médecin
+    type_fracture    = Column(String(100))      # type corrigé/confirmé
+    localisation     = Column(String(100))      # localisation corrigée
+    observations     = Column(Text)             # notes du médecin
+    validated_at     = Column(DateTime, default=datetime.utcnow)
+
+    examen = relationship("Examen", back_populates="validation")
+
+# ══════════════════════════════════════════════════════════════════════════════
+# CONNEXION
+# ══════════════════════════════════════════════════════════════════════════════
 engine = create_engine(settings.DATABASE_URL, echo=False)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def init_db():
-    """Créer toutes les tables"""
     Base.metadata.create_all(bind=engine)
     print("✅ Tables créées!")
 
 def get_db():
-    """Obtenir session DB"""
     db = SessionLocal()
     try:
         yield db

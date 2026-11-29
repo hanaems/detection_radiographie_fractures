@@ -1,0 +1,106 @@
+<app-sidebar></app-sidebar>
+
+<div class="main-content">
+
+  <div class="page-header">
+    <div>
+      <h1>Historique des examens</h1>
+      <p>{{ examens.length }} examen(s) au total</p>
+    </div>
+    <a routerLink="/analyses" class="btn-primary">+ Nouvelle analyse</a>
+  </div>
+
+  <!-- Filtres -->
+  <div class="filters-bar">
+    <div class="search-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input type="text" placeholder="Rechercher par patient ou partie du corps..."
+             [(ngModel)]="search" (input)="applyFilters()">
+    </div>
+    <select class="filter-select" [(ngModel)]="filterStatut" (change)="applyFilters()">
+      <option value="">Tous les statuts</option>
+      <option value="en_attente">En attente</option>
+      <option value="en_validation">À valider</option>
+      <option value="valide">Validé</option>
+      <option value="rejete">Rejeté</option>
+    </select>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-state" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Chargement de l'historique...</p>
+  </div>
+
+  <!-- Vide -->
+  <div class="empty-state" *ngIf="!loading && filtered.length === 0">
+    <div class="empty-icon">🩻</div>
+    <h3>Aucun examen trouvé</h3>
+    <p *ngIf="search || filterStatut">Modifiez vos filtres</p>
+    <p *ngIf="!search && !filterStatut">Lancez votre première analyse IA</p>
+    <a routerLink="/analyses" class="btn-primary" *ngIf="!search && !filterStatut">
+      Commencer une analyse
+    </a>
+  </div>
+
+  <!-- Table -->
+  <div class="table-wrap" *ngIf="!loading && filtered.length > 0">
+    <table>
+      <thead>
+        <tr>
+          <th>Patient</th>
+          <th>Partie du corps</th>
+          <th>Date</th>
+          <th>Résultat IA</th>
+          <th>Décision médecin</th>
+          <th>Statut</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let e of filtered" class="clickable-row" (click)="viewExamen(e.id!)">
+          <td>
+            <div class="patient-cell">
+              <div class="mini-avatar">{{ (e.patient_name || '?')[0] }}</div>
+              <span>{{ e.patient_name || '—' }}</span>
+            </div>
+          </td>
+          <td>
+            <span class="partie">{{ e.partie_corps || '—' }}</span>
+            <span class="urgent-tag" *ngIf="e.urgent">🔴</span>
+          </td>
+          <td class="date-cell">{{ formatDate(e.date_examen) }}</td>
+          <td>
+            <ng-container *ngIf="e.has_ai_result && e.ai_result">
+              <span [class]="e.ai_result.eff_prediction === 'Fracture' ? 'result-fracture' : 'result-normal'">
+                {{ e.ai_result.eff_prediction }}
+              </span>
+              <div class="conf-text">{{ e.ai_result.eff_confidence }}% · {{ e.ai_result.yolo_nb_detections }} zone(s)</div>
+            </ng-container>
+            <span *ngIf="!e.has_ai_result" class="no-data">—</span>
+          </td>
+          <td>
+            <ng-container *ngIf="e.has_validation && e.validation">
+              <span [class]="'decision-' + e.validation.decision">
+                {{ e.validation.decision === 'confirme' ? '✅ Confirmé' :
+                   e.validation.decision === 'corrige'  ? '✏️ Corrigé'  : '❌ Rejeté' }}
+              </span>
+            </ng-container>
+            <span *ngIf="!e.has_validation" class="no-data">En attente</span>
+          </td>
+          <td><span [class]="badgeClass(e.statut)">{{ statusLabels[e.statut || ''] || e.statut }}</span></td>
+          <td>
+            <button class="btn-pdf-sm" *ngIf="e.statut === 'valide' || e.statut === 'rejete'"
+                    (click)="downloadPDF(e)" title="Télécharger PDF">
+              📄 PDF
+            </button>
+            <span *ngIf="e.statut !== 'valide' && e.statut !== 'rejete'" class="no-data">—</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>

@@ -1,0 +1,374 @@
+<app-sidebar></app-sidebar>
+
+<div class="main-content">
+
+  <!-- ══ ÉTAPE 1 : Formulaire ══════════════════════════════════════════════ -->
+  <ng-container *ngIf="step === 'form'">
+    <div class="page-header">
+      <div>
+        <h1>Nouvelle analyse IA</h1>
+        <p>Sélectionnez un patient, importez la radiographie et lancez l'analyse</p>
+      </div>
+    </div>
+
+    <div class="form-layout">
+
+      <!-- Colonne gauche : infos -->
+      <div class="form-card">
+        <div class="card-title">
+          <span class="step-badge">1</span> Informations de l'examen
+        </div>
+
+        <!-- Choix patient -->
+        <div class="form-group">
+          <label>Patient *</label>
+          <select [(ngModel)]="selectedPatientId" (change)="onPatientChange()" name="patient">
+            <option [ngValue]="null">— Sélectionner un patient —</option>
+            <option *ngFor="let p of patients" [ngValue]="p.id">
+              {{ p.first_name }} {{ p.last_name }}
+              <ng-container *ngIf="p.date_naissance"> · {{ getAge(p.date_naissance) }}</ng-container>
+            </option>
+          </select>
+        </div>
+
+        <!-- Info patient sélectionné -->
+        <div class="patient-preview" *ngIf="selectedPatient">
+          <div class="patient-avatar">{{ selectedPatient.first_name[0] }}{{ selectedPatient.last_name[0] }}</div>
+          <div>
+            <div class="patient-name">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</div>
+            <div class="patient-meta">
+              <span *ngIf="selectedPatient.date_naissance">{{ getAge(selectedPatient.date_naissance) }}</span>
+              <span *ngIf="selectedPatient.sexe">· {{ selectedPatient.sexe === 'M' ? 'Masculin' : 'Féminin' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Partie du corps -->
+        <div class="form-group">
+          <label>Partie du corps</label>
+          <select [(ngModel)]="partieCorps" name="partie">
+            <option value="">— Sélectionner —</option>
+            <option *ngFor="let p of parties" [value]="p">{{ p }}</option>
+          </select>
+        </div>
+
+        <!-- Date -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Date de l'examen</label>
+            <input type="date" [(ngModel)]="dateExamen" name="date">
+          </div>
+          <div class="form-group urgent-group">
+            <label>Priorité</label>
+            <label class="toggle-label">
+              <input type="checkbox" [(ngModel)]="urgent" name="urgent">
+              <span class="toggle"></span>
+              <span [class]="urgent ? 'urgent-on' : 'urgent-off'">
+                {{ urgent ? '🔴 Urgent' : '🟢 Normal' }}
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Colonne droite : upload -->
+      <div class="form-card">
+        <div class="card-title">
+          <span class="step-badge">2</span> Radiographie
+        </div>
+
+        <div class="upload-zone"
+             [class.has-image]="imagePreview"
+             (click)="!imagePreview && fileInput.click()"
+             (drop)="onDrop($event)"
+             (dragover)="onDragOver($event)">
+
+          <ng-container *ngIf="!imagePreview">
+            <div class="upload-icon">🩻</div>
+            <p class="upload-title">Cliquez ou glissez la radiographie</p>
+            <p class="upload-hint">JPG · PNG · JPEG</p>
+            <button class="btn-upload" (click)="fileInput.click()">Choisir un fichier</button>
+          </ng-container>
+
+          <ng-container *ngIf="imagePreview">
+            <img [src]="imagePreview" alt="Radiographie">
+            <div class="image-overlay">
+              <button class="btn-change" (click)="fileInput.click()">Changer l'image</button>
+            </div>
+          </ng-container>
+        </div>
+
+        <input #fileInput type="file" accept="image/*" style="display:none" (change)="onFileSelected($event)">
+
+        <button class="btn-analyze" [disabled]="!canAnalyze()" (click)="startAnalysis()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          Lancer l'analyse IA
+        </button>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══ ÉTAPE 2 : Analyse en cours ════════════════════════════════════════ -->
+  <ng-container *ngIf="step === 'analyzing'">
+    <div class="analyzing-screen">
+      <div class="analyzing-card">
+        <div class="pulse-ring"></div>
+        <div class="analyzing-icon">🦴</div>
+        <h2>Analyse en cours...</h2>
+        <p>EfficientNet et YOLOv8 analysent la radiographie</p>
+        <div class="progress-steps">
+          <div class="progress-step done">
+            <span class="dot"></span> Examen créé
+          </div>
+          <div class="progress-step active">
+            <span class="dot spinning"></span> Analyse IA en cours
+          </div>
+          <div class="progress-step">
+            <span class="dot"></span> Résultats
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══ ÉTAPE 3 : Résultats ════════════════════════════════════════════════ -->
+  <ng-container *ngIf="step === 'results' && aiResult">
+    <div class="page-header">
+      <div>
+        <h1>Résultats de l'analyse</h1>
+        <p>Patient : {{ selectedPatient?.first_name }} {{ selectedPatient?.last_name }} · {{ partieCorps }}</p>
+      </div>
+      <button class="btn-primary" (click)="goToValidation()">
+        Valider le résultat →
+      </button>
+    </div>
+
+    <!-- Bannière accord / désaccord -->
+    <div class="banner"
+         [class.banner-red]="aiResult.efficientnet.prediction === 'Fracture' && (aiResult.agreement || aiResult.yolo.nb_detections > 0)"
+         [class.banner-green]="aiResult.efficientnet.prediction !== 'Fracture' && aiResult.yolo.nb_detections === 0"
+         [class.banner-orange]="aiResult.efficientnet.prediction !== 'Fracture' && aiResult.yolo.nb_detections > 0">
+      <span class="banner-icon">
+        {{ (aiResult.efficientnet.prediction !== 'Fracture' && aiResult.yolo.nb_detections > 0) ? '⚠️' :
+           aiResult.efficientnet.prediction === 'Fracture' ? '🚨' : '✅' }}
+      </span>
+      <div>
+        <div class="banner-title">
+          {{ (aiResult.efficientnet.prediction !== 'Fracture' && aiResult.yolo.nb_detections > 0) ?
+             'PERTURBATION — Image non concluante' :
+             aiResult.efficientnet.prediction === 'Fracture' ? 'FRACTURE DÉTECTÉE' : 'AUCUNE FRACTURE DÉTECTÉE' }}
+        </div>
+        <div class="banner-sub">
+          Confiance : {{ aiResult.efficientnet.confidence }}% ·
+          {{ aiResult.yolo.nb_detections || 0 }} zone(s) localisée(s)
+        </div>
+      </div>
+    </div>
+
+    <div class="results-grid">
+
+      <!-- Image originale -->
+      <div class="result-card">
+        <div class="result-card-title">📸 Image originale</div>
+        <div class="img-box">
+          <img [src]="imageOriginale" alt="Originale">
+        </div>
+      </div>
+
+      <!-- Image annotée YOLO -->
+      <div class="result-card">
+        <div class="result-card-title">🎯 Localisation YOLO</div>
+        <div class="img-box">
+          <img [src]="imageAnnotee" alt="Annotée">
+        </div>
+      </div>
+
+      <!-- Métriques -->
+      <div class="result-card metrics-card">
+        <div class="result-card-title">📊 Métriques</div>
+
+        <div class="metric-block">
+          <div class="metric-label">Verdict global</div>
+          <div class="metric-value" [class.red]="aiResult.efficientnet.prediction === 'Fracture'"
+                                    [class.green]="aiResult.efficientnet.prediction !== 'Fracture'">
+            {{ aiResult.efficientnet.prediction === 'Fracture' ? 'Fracture' : 'Normal' }}
+          </div>
+        </div>
+
+        <div class="metric-block">
+          <div class="metric-label">Confiance</div>
+          <div class="metric-value">{{ aiResult.efficientnet.confidence }}%</div>
+          <div class="bar-wrap">
+            <div class="bar-fill" [style.width.%]="aiResult.efficientnet.confidence"
+                 [class.bar-red]="aiResult.efficientnet.prediction === 'Fracture'"
+                 [class.bar-green]="aiResult.efficientnet.prediction !== 'Fracture'"></div>
+          </div>
+        </div>
+
+        <div class="detections-list" *ngIf="aiResult.yolo.zones?.length > 0">
+          <div class="metric-label" style="margin-bottom:8px;">Zones détectées</div>
+          <div class="detection-item" *ngFor="let z of aiResult.yolo.zones">
+            <span class="det-dot" [style.background]="z.color"></span>
+            <span class="det-label">{{ z.label }}</span>
+            <span class="det-conf">{{ z.confidence }}%</span>
+          </div>
+        </div>
+
+        <div class="no-detection" *ngIf="aiResult.yolo.zones?.length === 0">
+          Aucune zone localisée par YOLO
+        </div>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button class="btn-secondary" (click)="reset()">← Nouvelle analyse</button>
+      <button class="btn-primary" (click)="goToValidation()">Valider le résultat →</button>
+    </div>
+  </ng-container>
+
+  <!-- ══ ÉTAPE 4 : Validation ═══════════════════════════════════════════════ -->
+  <ng-container *ngIf="step === 'validation'">
+    <div class="page-header">
+      <div>
+        <h1>Validation médicale</h1>
+        <p>Confirmez, corrigez ou rejetez le résultat de l'IA</p>
+      </div>
+    </div>
+
+    <div class="validation-layout">
+
+      <!-- Rappel résultat IA -->
+      <div class="recap-card">
+        <div class="recap-title">Résultat IA</div>
+        <div class="recap-row">
+          <span>EfficientNet</span>
+          <strong [class.red]="aiResult.efficientnet.prediction === 'Fracture'"
+                  [class.green]="aiResult.efficientnet.prediction !== 'Fracture'">
+            {{ aiResult.efficientnet.prediction }} ({{ aiResult.efficientnet.confidence }}%)
+          </strong>
+        </div>
+        <div class="recap-row">
+          <span>YOLO</span>
+          <strong>{{ aiResult.yolo.detections }} détection(s)</strong>
+        </div>
+        <div class="recap-row">
+          <span>Accord</span>
+          <strong [class.green]="aiResult.agreement" [class.orange]="!aiResult.agreement">
+            {{ aiResult.agreement ? 'Oui ✓' : 'Non ⚠️' }}
+          </strong>
+        </div>
+        <img [src]="imageAnnotee" class="recap-img" alt="Annotée">
+      </div>
+
+      <!-- Formulaire validation -->
+      <div class="val-form-card">
+
+        <!-- Décision -->
+        <div class="decision-group">
+          <div class="decision-btn" [class.selected-confirm]="decision === 'confirme'"
+               (click)="decision='confirme'; fractureFinaleBool=aiResult.efficientnet.prediction==='Fracture'">
+            <span>✅</span>
+            <div>Confirmer</div>
+            <small>Accepter le résultat IA</small>
+          </div>
+          <div class="decision-btn" [class.selected-correct]="decision === 'corrige'"
+               (click)="decision='corrige'">
+            <span>✏️</span>
+            <div>Corriger</div>
+            <small>Modifier le résultat</small>
+          </div>
+          <div class="decision-btn" [class.selected-reject]="decision === 'rejete'"
+               (click)="decision='rejete'; fractureFinaleBool=false">
+            <span>❌</span>
+            <div>Rejeter</div>
+            <small>Image non concluante</small>
+          </div>
+        </div>
+
+        <!-- Champs correction -->
+        <ng-container *ngIf="decision !== 'rejete'">
+          <div class="form-group">
+            <label>Fracture présente ?</label>
+            <div class="radio-group">
+              <label class="radio-opt" [class.active]="fractureFinaleBool">
+                <input type="radio" [value]="true" [(ngModel)]="fractureFinaleBool"> Oui
+              </label>
+              <label class="radio-opt" [class.active]="!fractureFinaleBool">
+                <input type="radio" [value]="false" [(ngModel)]="fractureFinaleBool"> Non
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row" *ngIf="fractureFinaleBool">
+            <div class="form-group">
+              <label>Type de fracture</label>
+              <input type="text" [(ngModel)]="typeCorrection" placeholder="ex: Fracture de Pouteau-Colles">
+            </div>
+            <div class="form-group">
+              <label>Localisation</label>
+              <input type="text" [(ngModel)]="localisationCorrection" placeholder="ex: Poignet droit">
+            </div>
+          </div>
+        </ng-container>
+
+        <div class="form-group">
+          <label>Observations médicales</label>
+          <textarea [(ngModel)]="observations" rows="4"
+                    placeholder="Ajoutez vos observations, recommandations, traitement suggéré..."></textarea>
+        </div>
+
+        <div class="val-actions">
+          <button class="btn-secondary" (click)="backToResults()">← Retour</button>
+          <button class="btn-primary" (click)="submitValidation()" [disabled]="saving">
+            {{ saving ? 'Enregistrement...' : '✓ Valider et générer le rapport' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══ ÉTAPE 5 : Terminé ══════════════════════════════════════════════════ -->
+  <ng-container *ngIf="step === 'done'">
+    <div class="done-screen">
+      <div class="done-card">
+        <div class="done-icon">✅</div>
+        <h2>Analyse complétée</h2>
+        <p>L'examen a été validé et enregistré dans le dossier du patient.</p>
+
+        <div class="done-recap">
+          <div class="done-row">
+            <span>Patient</span>
+            <strong>{{ selectedPatient?.first_name }} {{ selectedPatient?.last_name }}</strong>
+          </div>
+          <div class="done-row">
+            <span>Examen</span>
+            <strong>{{ partieCorps || 'Non précisé' }}</strong>
+          </div>
+          <div class="done-row">
+            <span>Décision</span>
+            <strong [class.green]="decision === 'confirme'" [class.orange]="decision === 'corrige'" [class.red]="decision === 'rejete'">
+              {{ decision === 'confirme' ? 'Confirmé' : decision === 'corrige' ? 'Corrigé' : 'Rejeté' }}
+            </strong>
+          </div>
+          <div class="done-row" *ngIf="observations">
+            <span>Observations</span>
+            <strong>{{ observations }}</strong>
+          </div>
+        </div>
+
+        <div class="done-actions">
+          <button class="btn-pdf" (click)="downloadPDF()">
+            📄 Télécharger le rapport PDF
+          </button>
+          <button class="btn-primary" (click)="reset()">
+            + Nouvelle analyse
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+</div>

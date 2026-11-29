@@ -1,47 +1,45 @@
 """
-FractureAI - API Backend Complète
-Auth + Analyse IA (EfficientNet B0 + YOLOv8)
+FractureAI — API Backend Complète
+Auth · Patients · Examens · Analyse IA · Validation · PDF · Dashboard
 """
 from fastapi import FastAPI, File, UploadFile, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
-from datetime import datetime
-import torch
-import torch.nn as nn
+from datetime import datetime, date
+from typing import Optional
+import torch, torch.nn as nn
 from torchvision import models, transforms
 from PIL import Image, ImageDraw
 from ultralytics import YOLO
-import io, base64, uvicorn
+import io, base64, json, uvicorn
 
-# Import auth & database
-from database import get_db, User
+from database import get_db, User, Patient, Examen, AIResult, Validation, init_db
 from auth import hash_password, verify_password, create_access_token
 
 # ══════════════════════════════════════════════════════════════════════════════
-# MODÈLES IA
+# MODÈLE IA — EfficientNet
 # ══════════════════════════════════════════════════════════════════════════════
 class BoneFractureClassifier(nn.Module):
     def __init__(self):
         super().__init__()
         backbone = models.efficientnet_b0(weights=None)
-        self.features  = backbone.features
-        self.avgpool   = nn.AdaptiveAvgPool2d(1)
+        self.features   = backbone.features
+        self.avgpool    = nn.AdaptiveAvgPool2d(1)
         self.classifier = nn.Sequential(
             nn.Dropout(0.4), nn.Linear(1280, 256),
             nn.ReLU(),       nn.Dropout(0.2),
             nn.Linear(256, 2),
         )
     def forward(self, x):
-        x = self.features(x)
-        x = self.avgpool(x)
+        x = self.features(x); x = self.avgpool(x)
         return self.classifier(torch.flatten(x, 1))
 
 # ══════════════════════════════════════════════════════════════════════════════
-# FASTAPI APP
+# APP
 # ══════════════════════════════════════════════════════════════════════════════
-app = FastAPI(title="FractureAI - Full API")
-
+app = FastAPI(title="FractureAI API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:4200"],
@@ -51,176 +49,7 @@ app.add_middleware(
 )
 
 # ══════════════════════════════════════════════════════════════════════════════
-# MODÈLES PYDANTIC POUR AUTH
-# ══════════════════════════════════════════════════════════════════════════════
-class RegisterRequest(BaseModel):
-    full_name: str
-    email: EmailStr
-    password: str
-    phone: str = None
-    speciality: str = None
-    address: str = None
-    rpps: str = None
-
-class LoginRequest(BaseModel):
-    email: EmailStr
-    password: str
-
-class ProfileUpdate(BaseModel):
-    full_name: str = None
-    phone: str = None
-    speciality: str = None
-    address: str = None
-    rpps: str = None
-    photo: str = None
-
-class PasswordChange(BaseModel):
-    current_password: str
-    new_password: str
-
-class AuthResponse(BaseModel):
-    token: str
-    user: dict
-
-# ══════════════════════════════════════════════════════════════════════════════
-# ROUTES AUTH
-# ══════════════════════════════════════════════════════════════════════════════
-@app.post("/api/auth/register", response_model=AuthResponse)
-def register(data: RegisterRequest, db: Session = Depends(get_db)):
-    existing = db.query(User).filter(User.email == data.email).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="Email déjà utilisé")
-    
-    names = data.full_name.split(' ', 1)
-    first_name = names[0]
-    last_name = names[1] if len(names) > 1 else ""
-    
-    user = User(
-        username=data.email.split('@')[0],
-        email=data.email,
-        password_hash=hash_password(data.password),
-        first_name=first_name,
-        last_name=last_name,
-        phone=data.phone,
-        speciality=data.speciality,
-        address=data.address,
-        rpps=data.rpps
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    
-    token = create_access_token({"sub": str(user.id), "email": user.email})
-    
-    return {
-        "token": token,
-        "user": {
-            "id": user.id,
-            "email": user.email,
-            "first_name": user.first_name,
-            "last_name": user.last_name,
-            "phone": user.phone,
-            "speciality": user.speciality,
-            "address": user.address,
-            "rpps": user.rpps
-        }
-    }
-
-@app.post("/api/auth/login", response_model=AuthResponse)
-def login(data: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == data.email).first()
-    if not user:
-        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
-    
-    if not verify_password(data.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
-    
-    user.last_login = datetime.utcnow()
-    db.commit()
-    
-    token = create_access_token({"sub": str(user.id), "email": user.email})
-    
-    return {
-        "token": token,
-        "user": {
-            "id": user.id,
-            "email": user.email,
-            "first_name": user.first_name,
-            "last_name": user.last_name
-        }
-    }
-
-@app.get("/api/profile/{user_id}")
-def get_profile(user_id: int, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
-    
-    return {
-        "id": user.id,
-        "full_name": f"{user.first_name} {user.last_name}".strip(),
-        "email": user.email,
-        "phone": user.phone,
-        "speciality": user.speciality,
-        "address": user.address,
-        "rpps": user.rpps,
-        "photo": user.photo
-    }
-
-@app.put("/api/profile/{user_id}")
-def update_profile(user_id: int, data: ProfileUpdate, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
-    
-    if data.full_name:
-        names = data.full_name.strip().split(' ', 1)
-        user.first_name = names[0]
-        user.last_name = names[1] if len(names) > 1 else ""
-    if data.phone:
-        user.phone = data.phone.strip()
-    if data.speciality:
-        user.speciality = data.speciality.strip()
-    if data.address:
-        user.address = data.address.strip()
-    if data.rpps:
-        user.rpps = data.rpps.strip()
-    if data.photo:
-        user.photo = data.photo
-    
-    db.commit()
-    db.refresh(user)
-    
-    return {
-        "message": "Profil mis à jour",
-        "user": {
-            "id": user.id,
-            "full_name": f"{user.first_name} {user.last_name}".strip(),
-            "email": user.email,
-            "phone": user.phone,
-            "speciality": user.speciality,
-            "address": user.address,
-            "rpps": user.rpps,
-            "photo": user.photo
-        }
-    }
-
-@app.put("/api/profile/{user_id}/password")
-def change_password(user_id: int, data: PasswordChange, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
-    
-    if not verify_password(data.current_password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Mot de passe actuel incorrect")
-    
-    user.password_hash = hash_password(data.new_password)
-    db.commit()
-    
-    return {"message": "Mot de passe changé avec succès"}
-
-# ══════════════════════════════════════════════════════════════════════════════
-# CHARGEMENT DES MODÈLES IA
+# CHARGEMENT MODÈLES IA
 # ══════════════════════════════════════════════════════════════════════════════
 print("📂 Chargement des modèles IA...")
 eff_model = BoneFractureClassifier()
@@ -233,39 +62,33 @@ yolo_model = YOLO("models/best.pt")
 print("✅ YOLOv8 chargé!")
 
 tf = transforms.Compose([
-    transforms.Resize(256),
-    transforms.CenterCrop(224),
+    transforms.Resize(256), transforms.CenterCrop(224),
     transforms.ToTensor(),
     transforms.Normalize([0.485,0.456,0.406],[0.229,0.224,0.225])
 ])
-
 YOLO_COLORS = [
     (255,80,80),(80,200,120),(80,150,255),
     (255,180,50),(200,80,255),(50,220,220),(255,100,180),
 ]
 
 # ══════════════════════════════════════════════════════════════════════════════
-# FONCTIONS D'ANALYSE
+# FONCTIONS IA
 # ══════════════════════════════════════════════════════════════════════════════
 def run_efficientnet(image: Image.Image):
     img_t = tf(image).unsqueeze(0)
     with torch.no_grad():
         out   = eff_model(img_t)
         probs = torch.nn.functional.softmax(out, dim=1).squeeze()
-    pred_idx  = int(torch.argmax(probs))
+    pred_idx = int(torch.argmax(probs))
     fractured = pred_idx == 0
-    conf      = float(probs[pred_idx]) * 100
-    p_frac    = float(probs[0]) * 100
-    p_norm    = float(probs[1]) * 100
-    return fractured, conf, p_frac, p_norm
+    return fractured, float(probs[pred_idx])*100, float(probs[0])*100, float(probs[1])*100
 
 def run_yolo(image: Image.Image):
-    results = yolo_model(image, verbose=False)[0]
-    boxes   = results.boxes
+    results  = yolo_model(image, verbose=False)[0]
+    boxes    = results.boxes
     img_draw = image.copy()
     draw     = ImageDraw.Draw(img_draw)
     detections = []
-    
     if boxes is not None and len(boxes) > 0:
         for box in boxes:
             cls_id = int(box.cls[0])
@@ -275,73 +98,679 @@ def run_yolo(image: Image.Image):
             color  = YOLO_COLORS[cls_id % len(YOLO_COLORS)]
             draw.rectangle([x1,y1,x2,y2], outline=color, width=3)
             text = f"{label} {conf:.0f}%"
-            draw.rectangle([x1, y1-22, x1+len(text)*8+6, y1], fill=color)
+            draw.rectangle([x1,y1-22, x1+len(text)*8+6, y1], fill=color)
             draw.text((x1+3, y1-20), text, fill="white")
-            detections.append({"label":label, "conf":conf, "color":color})
-    
+            detections.append({"label": label, "conf": round(conf,1),
+                                "color": f"rgb({color[0]},{color[1]},{color[2]})"})
     buf = io.BytesIO()
     img_draw.save(buf, format="JPEG", quality=90)
-    img_b64 = base64.b64encode(buf.getvalue()).decode()
-    has_fracture = any(
-        "fracture" in d["label"].lower() or "positive" in d["label"].lower()
-        for d in detections
-    )
+    img_b64      = base64.b64encode(buf.getvalue()).decode()
+    # Toute détection YOLO = anomalie osseuse (en accord avec EfficientNet fracture)
+    has_fracture = len(detections) > 0
     return detections, has_fracture, img_b64
 
 # ══════════════════════════════════════════════════════════════════════════════
-# API ANALYSE POUR ANGULAR
+# SCHÉMAS PYDANTIC
+# ══════════════════════════════════════════════════════════════════════════════
+class RegisterRequest(BaseModel):
+    full_name:  str
+    email:      EmailStr
+    password:   str
+    phone:      Optional[str] = None
+    speciality: Optional[str] = None
+    address:    Optional[str] = None
+    rpps:       Optional[str] = None
+
+class LoginRequest(BaseModel):
+    email:    EmailStr
+    password: str
+
+class ProfileUpdate(BaseModel):
+    full_name:  Optional[str] = None
+    phone:      Optional[str] = None
+    speciality: Optional[str] = None
+    address:    Optional[str] = None
+    rpps:       Optional[str] = None
+    photo:      Optional[str] = None
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password:     str
+
+class PatientCreate(BaseModel):
+    first_name:     str
+    last_name:      str
+    date_naissance: Optional[str] = None   # "YYYY-MM-DD"
+    sexe:           Optional[str] = None
+    telephone:      Optional[str] = None
+    adresse:        Optional[str] = None
+    antecedents:    Optional[str] = None
+
+class PatientUpdate(BaseModel):
+    first_name:     Optional[str] = None
+    last_name:      Optional[str] = None
+    date_naissance: Optional[str] = None
+    sexe:           Optional[str] = None
+    telephone:      Optional[str] = None
+    adresse:        Optional[str] = None
+    antecedents:    Optional[str] = None
+
+class ExamenCreate(BaseModel):
+    patient_id:   int
+    partie_corps: Optional[str] = None
+    date_examen:  Optional[str] = None     # "YYYY-MM-DD"
+    urgent:       Optional[bool] = False
+
+class ValidationCreate(BaseModel):
+    decision:        str                   # confirme | corrige | rejete
+    fracture_finale: Optional[bool] = None
+    type_fracture:   Optional[str]  = None
+    localisation:    Optional[str]  = None
+    observations:    Optional[str]  = None
+
+# ══════════════════════════════════════════════════════════════════════════════
+# AUTH
+# ══════════════════════════════════════════════════════════════════════════════
+@app.post("/api/auth/register")
+def register(data: RegisterRequest, db: Session = Depends(get_db)):
+    if db.query(User).filter(User.email == data.email).first():
+        raise HTTPException(400, "Email déjà utilisé")
+    names      = data.full_name.split(" ", 1)
+    first_name = names[0]
+    last_name  = names[1] if len(names) > 1 else ""
+    user = User(
+        username=data.email.split("@")[0],
+        email=data.email,
+        password_hash=hash_password(data.password),
+        first_name=first_name, last_name=last_name,
+        phone=data.phone, speciality=data.speciality,
+        address=data.address, rpps=data.rpps,
+    )
+    db.add(user); db.commit(); db.refresh(user)
+    token = create_access_token({"sub": str(user.id), "email": user.email})
+    return {"token": token, "user": _user_dict(user)}
+
+@app.post("/api/auth/login")
+def login(data: LoginRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == data.email).first()
+    if not user or not verify_password(data.password, user.password_hash):
+        raise HTTPException(401, "Email ou mot de passe incorrect")
+    user.last_login = datetime.utcnow(); db.commit()
+    token = create_access_token({"sub": str(user.id), "email": user.email})
+    return {"token": token, "user": _user_dict(user)}
+
+def _user_dict(u: User):
+    return {"id": u.id, "email": u.email,
+            "first_name": u.first_name, "last_name": u.last_name,
+            "phone": u.phone, "speciality": u.speciality,
+            "address": u.address, "rpps": u.rpps, "photo": u.photo}
+
+# ── Profil ────────────────────────────────────────────────────────────────────
+@app.get("/api/profile/{user_id}")
+def get_profile(user_id: int, db: Session = Depends(get_db)):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u: raise HTTPException(404, "Utilisateur non trouvé")
+    return {"id": u.id, "full_name": f"{u.first_name} {u.last_name}".strip(),
+            "email": u.email, "phone": u.phone, "speciality": u.speciality,
+            "address": u.address, "rpps": u.rpps, "photo": u.photo}
+
+@app.put("/api/profile/{user_id}")
+def update_profile(user_id: int, data: ProfileUpdate, db: Session = Depends(get_db)):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u: raise HTTPException(404, "Utilisateur non trouvé")
+    if data.full_name:
+        n = data.full_name.strip().split(" ", 1)
+        u.first_name = n[0]; u.last_name = n[1] if len(n) > 1 else ""
+    for field in ("phone","speciality","address","rpps","photo"):
+        v = getattr(data, field)
+        if v is not None: setattr(u, field, v)
+    db.commit(); db.refresh(u)
+    return {"message": "Profil mis à jour", "user": _user_dict(u)}
+
+@app.put("/api/profile/{user_id}/password")
+def change_password(user_id: int, data: PasswordChange, db: Session = Depends(get_db)):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u: raise HTTPException(404, "Utilisateur non trouvé")
+    if not verify_password(data.current_password, u.password_hash):
+        raise HTTPException(401, "Mot de passe actuel incorrect")
+    u.password_hash = hash_password(data.new_password); db.commit()
+    return {"message": "Mot de passe changé"}
+
+# ══════════════════════════════════════════════════════════════════════════════
+# ROUTE ANALYSE DIRECTE (dashboard existant)
 # ══════════════════════════════════════════════════════════════════════════════
 @app.post("/api/analyze")
 async def api_analyze(file: UploadFile = File(...)):
-    """Endpoint API pour l'analyse depuis le dashboard Angular."""
     contents = await file.read()
-    image = Image.open(io.BytesIO(contents)).convert("RGB")
-    
-    # Lancer les deux analyses
+    image    = Image.open(io.BytesIO(contents)).convert("RGB")
+
     fractured_eff, conf_eff, p_frac, p_norm = run_efficientnet(image)
     detections, has_fracture_yolo, img_yolo_b64 = run_yolo(image)
-    
-    # Encoder l'image originale
     img_orig_b64 = base64.b64encode(contents).decode()
-    
+
     return {
-        "diagnosis": "Fracture détectée" if fractured_eff else "Aucune fracture",
+        "diagnosis":  "Fracture détectée" if fractured_eff else "Aucune fracture",
         "confidence": round(conf_eff, 1),
-        "fractured": fractured_eff,
+        "fractured":  fractured_eff,
         "efficientnet": {
-            "prediction": "Fracture" if fractured_eff else "Normal",
-            "confidence": round(conf_eff, 1),
+            "prediction":    "Fracture" if fractured_eff else "Normal",
+            "confidence":    round(conf_eff, 1),
             "prob_fracture": round(p_frac, 1),
-            "prob_normal": round(p_norm, 1)
+            "prob_normal":   round(p_norm, 1),
         },
         "yolo": {
-            "detections": len(detections),
+            "detections":  len(detections),
             "has_fracture": has_fracture_yolo,
-            "zones": [
-                {
-                    "label": d["label"],
-                    "confidence": round(d["conf"], 1),
-                    "color": f"rgb({d['color'][0]},{d['color'][1]},{d['color'][2]})"
-                }
-                for d in detections
-            ]
+            "zones": [{"label": d["label"], "confidence": round(d["conf"], 1),
+                       "color": d["color"]} for d in detections],
         },
         "images": {
-            "original": f"data:image/jpeg;base64,{img_orig_b64}",
-            "annotated": f"data:image/jpeg;base64,{img_yolo_b64}"
+            "original":  f"data:image/jpeg;base64,{img_orig_b64}",
+            "annotated": f"data:image/jpeg;base64,{img_yolo_b64}",
         },
-        "agreement": fractured_eff == has_fracture_yolo
+        "agreement": fractured_eff == has_fracture_yolo,
+    }
+
+# ══════════════════════════════════════════════════════════════════════════════
+# PATIENTS
+# ══════════════════════════════════════════════════════════════════════════════
+@app.post("/api/patients")
+def create_patient(data: PatientCreate, doctor_id: int, db: Session = Depends(get_db)):
+    dob = date.fromisoformat(data.date_naissance) if data.date_naissance else None
+    p = Patient(doctor_id=doctor_id, first_name=data.first_name,
+                last_name=data.last_name, date_naissance=dob,
+                sexe=data.sexe, telephone=data.telephone,
+                adresse=data.adresse, antecedents=data.antecedents)
+    db.add(p); db.commit(); db.refresh(p)
+    return _patient_dict(p)
+
+@app.get("/api/patients")
+def list_patients(doctor_id: int, db: Session = Depends(get_db)):
+    patients = db.query(Patient).filter(Patient.doctor_id == doctor_id).all()
+    result = []
+    for p in patients:
+        d = _patient_dict(p)
+        d["nb_examens"] = len(p.examens)
+        result.append(d)
+    return result
+
+@app.get("/api/patients/{patient_id}")
+def get_patient(patient_id: int, db: Session = Depends(get_db)):
+    p = db.query(Patient).filter(Patient.id == patient_id).first()
+    if not p: raise HTTPException(404, "Patient non trouvé")
+    d = _patient_dict(p)
+    d["examens"] = [_examen_summary(e) for e in p.examens]
+    return d
+
+@app.put("/api/patients/{patient_id}")
+def update_patient(patient_id: int, data: PatientUpdate, db: Session = Depends(get_db)):
+    p = db.query(Patient).filter(Patient.id == patient_id).first()
+    if not p: raise HTTPException(404, "Patient non trouvé")
+    for field in ("first_name","last_name","sexe","telephone","adresse","antecedents"):
+        v = getattr(data, field)
+        if v is not None: setattr(p, field, v)
+    if data.date_naissance:
+        p.date_naissance = date.fromisoformat(data.date_naissance)
+    db.commit(); db.refresh(p)
+    return _patient_dict(p)
+
+@app.delete("/api/patients/{patient_id}")
+def delete_patient(patient_id: int, db: Session = Depends(get_db)):
+    p = db.query(Patient).filter(Patient.id == patient_id).first()
+    if not p: raise HTTPException(404, "Patient non trouvé")
+    db.delete(p); db.commit()
+    return {"message": "Patient supprimé"}
+
+def _patient_dict(p: Patient):
+    return {
+        "id": p.id, "doctor_id": p.doctor_id,
+        "first_name": p.first_name, "last_name": p.last_name,
+        "full_name": f"{p.first_name} {p.last_name}",
+        "date_naissance": str(p.date_naissance) if p.date_naissance else None,
+        "sexe": p.sexe, "telephone": p.telephone,
+        "adresse": p.adresse, "antecedents": p.antecedents,
+        "created_at": str(p.created_at),
+    }
+
+# ══════════════════════════════════════════════════════════════════════════════
+# EXAMENS
+# ══════════════════════════════════════════════════════════════════════════════
+@app.post("/api/examens")
+def create_examen(data: ExamenCreate, db: Session = Depends(get_db)):
+    patient = db.query(Patient).filter(Patient.id == data.patient_id).first()
+    if not patient: raise HTTPException(404, "Patient non trouvé")
+    d = date.fromisoformat(data.date_examen) if data.date_examen else date.today()
+    e = Examen(patient_id=data.patient_id, doctor_id=patient.doctor_id,
+               partie_corps=data.partie_corps, date_examen=d,
+               urgent=data.urgent, statut="en_attente")
+    db.add(e); db.commit(); db.refresh(e)
+    return _examen_dict(e)
+
+@app.get("/api/examens")
+def list_examens(doctor_id: int, db: Session = Depends(get_db)):
+    examens = db.query(Examen).filter(Examen.doctor_id == doctor_id)\
+                .order_by(Examen.created_at.desc()).all()
+    return [_examen_summary(e) for e in examens]
+
+@app.get("/api/examens/{examen_id}")
+def get_examen(examen_id: int, db: Session = Depends(get_db)):
+    e = db.query(Examen).filter(Examen.id == examen_id).first()
+    if not e: raise HTTPException(404, "Examen non trouvé")
+    return _examen_dict(e)
+
+@app.delete("/api/examens/{examen_id}")
+def delete_examen(examen_id: int, db: Session = Depends(get_db)):
+    e = db.query(Examen).filter(Examen.id == examen_id).first()
+    if not e: raise HTTPException(404, "Examen non trouvé")
+    db.delete(e); db.commit()
+    return {"message": "Examen supprimé"}
+
+def _examen_summary(e: Examen):
+    return {
+        "id": e.id, "patient_id": e.patient_id,
+        "patient_name": f"{e.patient.first_name} {e.patient.last_name}" if e.patient else "",
+        "partie_corps": e.partie_corps, "date_examen": str(e.date_examen),
+        "urgent": e.urgent, "statut": e.statut,
+        "has_ai_result": e.ai_result is not None,
+        "has_validation": e.validation is not None,
+        "created_at": str(e.created_at),
+    }
+
+def _examen_dict(e: Examen):
+    d = _examen_summary(e)
+    d["image_originale"] = e.image_originale
+    d["image_annotee"]   = e.image_annotee
+    if e.ai_result:
+        d["ai_result"] = _ai_dict(e.ai_result)
+    if e.validation:
+        d["validation"] = _val_dict(e.validation)
+    return d
+
+# ══════════════════════════════════════════════════════════════════════════════
+# ANALYSE IA
+# ══════════════════════════════════════════════════════════════════════════════
+@app.post("/api/examens/{examen_id}/analyze")
+async def analyze_examen(examen_id: int, file: UploadFile = File(...),
+                         db: Session = Depends(get_db)):
+    e = db.query(Examen).filter(Examen.id == examen_id).first()
+    if not e: raise HTTPException(404, "Examen non trouvé")
+
+    # Lire image
+    contents = await file.read()
+    image    = Image.open(io.BytesIO(contents)).convert("RGB")
+
+    # Stocker image originale
+    img_orig_b64  = base64.b64encode(contents).decode()
+    e.image_originale = f"data:image/jpeg;base64,{img_orig_b64}"
+    e.statut          = "en_analyse"
+    db.commit()
+
+    # EfficientNet
+    fractured_eff, conf_eff, p_frac, p_norm = run_efficientnet(image)
+
+    # YOLO
+    detections, has_fracture_yolo, img_yolo_b64 = run_yolo(image)
+    e.image_annotee = f"data:image/jpeg;base64,{img_yolo_b64}"
+
+    # Accord
+    accord = fractured_eff == has_fracture_yolo
+
+    # Supprimer ancien résultat si re-analyse
+    if e.ai_result:
+        db.delete(e.ai_result); db.commit()
+
+    ai = AIResult(
+        examen_id=examen_id,
+        eff_prediction="Fracture" if fractured_eff else "Normal",
+        eff_confidence=round(conf_eff, 1),
+        eff_prob_fracture=round(p_frac, 1),
+        eff_prob_normal=round(p_norm, 1),
+        yolo_nb_detections=len(detections),
+        yolo_has_fracture=has_fracture_yolo,
+        yolo_detections_json=json.dumps(detections),
+        accord=accord,
+    )
+    db.add(ai)
+    e.statut = "en_validation"
+    db.commit(); db.refresh(ai)
+
+    return {
+        "examen_id": examen_id,
+        "accord": accord,
+        "efficientnet": {
+            "prediction": ai.eff_prediction,
+            "confidence": ai.eff_confidence,
+            "prob_fracture": ai.eff_prob_fracture,
+            "prob_normal": ai.eff_prob_normal,
+        },
+        "yolo": {
+            "nb_detections": ai.yolo_nb_detections,
+            "has_fracture": ai.yolo_has_fracture,
+            "detections": detections,
+        },
+        "images": {
+            "originale": e.image_originale,
+            "annotee":   e.image_annotee,
+        },
+        "statut": e.statut,
+    }
+
+def _ai_dict(ai: AIResult):
+    return {
+        "eff_prediction": ai.eff_prediction,
+        "eff_confidence": ai.eff_confidence,
+        "eff_prob_fracture": ai.eff_prob_fracture,
+        "eff_prob_normal": ai.eff_prob_normal,
+        "yolo_nb_detections": ai.yolo_nb_detections,
+        "yolo_has_fracture": ai.yolo_has_fracture,
+        "yolo_detections": json.loads(ai.yolo_detections_json) if ai.yolo_detections_json else [],
+        "accord": ai.accord,
+        "created_at": str(ai.created_at),
+    }
+
+# ══════════════════════════════════════════════════════════════════════════════
+# VALIDATION MÉDECIN
+# ══════════════════════════════════════════════════════════════════════════════
+@app.post("/api/examens/{examen_id}/validate")
+def validate_examen(examen_id: int, data: ValidationCreate, db: Session = Depends(get_db)):
+    e = db.query(Examen).filter(Examen.id == examen_id).first()
+    if not e: raise HTTPException(404, "Examen non trouvé")
+    if not e.ai_result: raise HTTPException(400, "Aucune analyse IA disponible")
+
+    # Supprimer ancienne validation si re-validation
+    if e.validation:
+        db.delete(e.validation); db.commit()
+
+    v = Validation(
+        examen_id=examen_id,
+        decision=data.decision,
+        fracture_finale=data.fracture_finale,
+        type_fracture=data.type_fracture,
+        localisation=data.localisation,
+        observations=data.observations,
+    )
+    db.add(v)
+    e.statut = "valide" if data.decision != "rejete" else "rejete"
+    db.commit(); db.refresh(v)
+    return {"message": "Validation enregistrée", "validation": _val_dict(v), "statut": e.statut}
+
+def _val_dict(v: Validation):
+    return {
+        "decision": v.decision,
+        "fracture_finale": v.fracture_finale,
+        "type_fracture": v.type_fracture,
+        "localisation": v.localisation,
+        "observations": v.observations,
+        "validated_at": str(v.validated_at),
+    }
+
+# ══════════════════════════════════════════════════════════════════════════════
+# RAPPORT PDF
+# ══════════════════════════════════════════════════════════════════════════════
+@app.get("/api/examens/{examen_id}/rapport")
+def generate_rapport(examen_id: int, db: Session = Depends(get_db)):
+    e = db.query(Examen).filter(Examen.id == examen_id).first()
+    if not e:        raise HTTPException(404, "Examen non trouvé")
+    if not e.ai_result:   raise HTTPException(400, "Aucune analyse IA pour cet examen")
+    if not e.validation:  raise HTTPException(400, "Examen non encore validé par le médecin")
+
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.units import cm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT
+    import base64 as b64mod
+    from reportlab.platypus import Image as RLImage
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4,
+                            leftMargin=2*cm, rightMargin=2*cm,
+                            topMargin=2*cm, bottomMargin=2*cm)
+
+    BLUE  = colors.HexColor("#1e3a8a")
+    LBLUE = colors.HexColor("#dbeafe")
+    GRAY  = colors.HexColor("#f1f5f9")
+    GREEN = colors.HexColor("#059669")
+    RED   = colors.HexColor("#dc2626")
+    ORANGE= colors.HexColor("#d97706")
+    W     = A4[0]
+
+    styles = getSampleStyleSheet()
+    def st(name, **kw):
+        return ParagraphStyle(name, **kw)
+
+    S_TITLE  = st("T",  fontSize=18, fontName="Helvetica-Bold",  textColor=colors.white,  alignment=TA_CENTER)
+    S_H2     = st("H2", fontSize=12, fontName="Helvetica-Bold",  textColor=BLUE,           spaceAfter=4, spaceBefore=10)
+    S_BODY   = st("B",  fontSize=10, fontName="Helvetica",        spaceAfter=3, leading=14)
+    S_SMALL  = st("S",  fontSize=9,  fontName="Helvetica",        textColor=colors.HexColor("#64748b"))
+    S_CENTER = st("C",  fontSize=10, fontName="Helvetica",        alignment=TA_CENTER)
+
+    story = []
+
+    # ── En-tête ────────────────────────────────────────────────────────────
+    hdr = Table([[Paragraph("🦴  RAPPORT D'ANALYSE RADIOLOGIQUE", S_TITLE)]],
+                colWidths=[17*cm])
+    hdr.setStyle(TableStyle([
+        ("BACKGROUND", (0,0), (-1,-1), BLUE),
+        ("TOPPADDING", (0,0), (-1,-1), 14),
+        ("BOTTOMPADDING", (0,0), (-1,-1), 14),
+        ("ROUNDEDCORNERS", [6]),
+    ]))
+    story += [hdr, Spacer(1, 0.4*cm)]
+
+    # ── Infos patient / médecin ────────────────────────────────────────────
+    patient = e.patient
+    doctor  = e.doctor
+    info_data = [
+        ["Patient",  f"{patient.first_name} {patient.last_name}",
+         "Médecin",  f"Dr. {doctor.first_name} {doctor.last_name}"],
+        ["Date naissance", str(patient.date_naissance) if patient.date_naissance else "—",
+         "Spécialité", doctor.speciality or "—"],
+        ["Sexe", patient.sexe or "—",
+         "RPPS", doctor.rpps or "—"],
+        ["Téléphone", patient.telephone or "—",
+         "Date examen", str(e.date_examen)],
+        ["Partie du corps", e.partie_corps or "—",
+         "Urgence", "Oui" if e.urgent else "Non"],
+    ]
+    tbl = Table(info_data, colWidths=[3.5*cm, 5*cm, 3.5*cm, 5*cm])
+    tbl.setStyle(TableStyle([
+        ("BACKGROUND",    (0,0), (0,-1), BLUE),
+        ("BACKGROUND",    (2,0), (2,-1), BLUE),
+        ("TEXTCOLOR",     (0,0), (0,-1), colors.white),
+        ("TEXTCOLOR",     (2,0), (2,-1), colors.white),
+        ("ROWBACKGROUNDS",(1,0), (1,-1), [GRAY, colors.white]),
+        ("ROWBACKGROUNDS",(3,0), (3,-1), [GRAY, colors.white]),
+        ("FONTNAME",      (0,0), (-1,-1), "Helvetica"),
+        ("FONTSIZE",      (0,0), (-1,-1), 9),
+        ("VALIGN",        (0,0), (-1,-1), "MIDDLE"),
+        ("LEFTPADDING",   (0,0), (-1,-1), 8),
+        ("RIGHTPADDING",  (0,0), (-1,-1), 8),
+        ("TOPPADDING",    (0,0), (-1,-1), 6),
+        ("BOTTOMPADDING", (0,0), (-1,-1), 6),
+        ("GRID",          (0,0), (-1,-1), 0.4, colors.HexColor("#cbd5e1")),
+    ]))
+    story += [tbl, Spacer(1, 0.4*cm)]
+
+    # ── Résultat IA ────────────────────────────────────────────────────────
+    story.append(Paragraph("RÉSULTAT DE L'ANALYSE IA", S_H2))
+    ai = e.ai_result
+    yolo_dets = json.loads(ai.yolo_detections_json) if ai.yolo_detections_json else []
+    zones_txt = ", ".join(d["label"] for d in yolo_dets) if yolo_dets else "Aucune zone"
+
+    ai_color = RED if ai.eff_prediction == "Fracture" else GREEN
+    ai_data = [
+        ["EfficientNet — Verdict",   ai.eff_prediction,
+         "Confiance",                f"{ai.eff_confidence} %"],
+        ["YOLO — Zones détectées",   zones_txt,
+         "Nombre détections",        str(ai.yolo_nb_detections)],
+        ["Accord des modèles",
+         "Oui ✓" if ai.accord else "Non — Perturbation détectée",
+         "", ""],
+    ]
+    ai_tbl = Table(ai_data, colWidths=[4.5*cm, 4*cm, 4*cm, 4.5*cm])
+    ai_tbl.setStyle(TableStyle([
+        ("BACKGROUND",    (0,0), (0,-1), BLUE),
+        ("BACKGROUND",    (2,0), (2,-2), BLUE),
+        ("TEXTCOLOR",     (0,0), (0,-1), colors.white),
+        ("TEXTCOLOR",     (2,0), (2,-2), colors.white),
+        ("ROWBACKGROUNDS",(1,0), (1,-1), [GRAY, colors.white, GRAY]),
+        ("ROWBACKGROUNDS",(3,0), (3,-1), [GRAY, colors.white, GRAY]),
+        ("SPAN",          (0,2), (0,2)),
+        ("SPAN",          (1,2), (3,2)),
+        ("FONTNAME",      (0,0), (-1,-1), "Helvetica"),
+        ("FONTSIZE",      (0,0), (-1,-1), 9),
+        ("VALIGN",        (0,0), (-1,-1), "MIDDLE"),
+        ("LEFTPADDING",   (0,0), (-1,-1), 8),
+        ("RIGHTPADDING",  (0,0), (-1,-1), 8),
+        ("TOPPADDING",    (0,0), (-1,-1), 6),
+        ("BOTTOMPADDING", (0,0), (-1,-1), 6),
+        ("GRID",          (0,0), (-1,-1), 0.4, colors.HexColor("#cbd5e1")),
+    ]))
+    story += [ai_tbl, Spacer(1, 0.4*cm)]
+
+    # ── Validation médecin ─────────────────────────────────────────────────
+    story.append(Paragraph("DÉCISION DU MÉDECIN", S_H2))
+    val = e.validation
+    dec_colors = {"confirme": GREEN, "corrige": ORANGE, "rejete": RED}
+    dec_labels = {"confirme": "Confirmé ✓", "corrige": "Corrigé ✏️", "rejete": "Rejeté ✗"}
+    dec_color  = dec_colors.get(val.decision, BLUE)
+    dec_label  = dec_labels.get(val.decision, val.decision)
+
+    val_data = [
+        ["Décision",        dec_label,
+         "Fracture finale", "Oui" if val.fracture_finale else "Non"],
+        ["Type de fracture", val.type_fracture or "—",
+         "Localisation",     val.localisation or "—"],
+        ["Date validation",  str(val.validated_at)[:16], "", ""],
+    ]
+    val_tbl = Table(val_data, colWidths=[4.5*cm, 4*cm, 4*cm, 4.5*cm])
+    val_tbl.setStyle(TableStyle([
+        ("BACKGROUND",    (0,0), (0,-1), BLUE),
+        ("BACKGROUND",    (2,0), (2,-2), BLUE),
+        ("TEXTCOLOR",     (0,0), (0,-1), colors.white),
+        ("TEXTCOLOR",     (2,0), (2,-2), colors.white),
+        ("ROWBACKGROUNDS",(1,0), (1,-1), [GRAY, colors.white, GRAY]),
+        ("ROWBACKGROUNDS",(3,0), (3,-1), [GRAY, colors.white, GRAY]),
+        ("SPAN",          (0,2), (0,2)),
+        ("SPAN",          (1,2), (3,2)),
+        ("FONTNAME",      (0,0), (-1,-1), "Helvetica"),
+        ("FONTSIZE",      (0,0), (-1,-1), 9),
+        ("VALIGN",        (0,0), (-1,-1), "MIDDLE"),
+        ("LEFTPADDING",   (0,0), (-1,-1), 8),
+        ("RIGHTPADDING",  (0,0), (-1,-1), 8),
+        ("TOPPADDING",    (0,0), (-1,-1), 6),
+        ("BOTTOMPADDING", (0,0), (-1,-1), 6),
+        ("GRID",          (0,0), (-1,-1), 0.4, colors.HexColor("#cbd5e1")),
+    ]))
+    story += [val_tbl, Spacer(1, 0.3*cm)]
+
+    # Observations
+    if val.observations:
+        story.append(Paragraph("Observations médicales :", S_H2))
+        obs_tbl = Table([[Paragraph(val.observations, S_BODY)]],
+                        colWidths=[17*cm])
+        obs_tbl.setStyle(TableStyle([
+            ("BACKGROUND",    (0,0), (-1,-1), LBLUE),
+            ("LEFTPADDING",   (0,0), (-1,-1), 12),
+            ("RIGHTPADDING",  (0,0), (-1,-1), 12),
+            ("TOPPADDING",    (0,0), (-1,-1), 10),
+            ("BOTTOMPADDING", (0,0), (-1,-1), 10),
+            ("BOX",           (0,0), (-1,-1), 1, BLUE),
+        ]))
+        story += [obs_tbl, Spacer(1, 0.3*cm)]
+
+    # ── Images ────────────────────────────────────────────────────────────
+    if e.image_originale or e.image_annotee:
+        story.append(Paragraph("IMAGES RADIOLOGIQUES", S_H2))
+        img_cells = []
+        for label, b64str in [("Image originale", e.image_originale),
+                               ("Image annotée (YOLO)", e.image_annotee)]:
+            if b64str:
+                raw = b64str.split(",")[1] if "," in b64str else b64str
+                img_data = b64mod.b64decode(raw)
+                img_buf  = io.BytesIO(img_data)
+                rl_img   = RLImage(img_buf, width=7.5*cm, height=7.5*cm,
+                                   kind="proportional")
+                img_cells.append([Paragraph(label, S_CENTER), rl_img])
+            else:
+                img_cells.append([Paragraph(label, S_CENTER),
+                                   Paragraph("—", S_CENTER)])
+        img_tbl = Table([[img_cells[0][1], img_cells[1][1]]],
+                        colWidths=[8.5*cm, 8.5*cm])
+        lbl_tbl = Table([[Paragraph("Image originale", S_CENTER),
+                          Paragraph("Image annotée (YOLO)", S_CENTER)]],
+                        colWidths=[8.5*cm, 8.5*cm])
+        story += [lbl_tbl, img_tbl, Spacer(1, 0.4*cm)]
+
+    # ── Pied de page ───────────────────────────────────────────────────────
+    story.append(HRFlowable(width="100%", thickness=0.5,
+                             color=colors.HexColor("#cbd5e1")))
+    story.append(Spacer(1, 0.2*cm))
+    story.append(Paragraph(
+        "⚕️ Ce rapport est généré automatiquement par FractureAI et validé par un médecin. "
+        "Il ne remplace pas un avis médical complet.",
+        st("foot", fontSize=8, textColor=colors.HexColor("#94a3b8"), alignment=TA_CENTER)
+    ))
+
+    doc.build(story)
+    buf.seek(0)
+
+    filename = f"rapport_examen_{examen_id}_{patient.last_name}.pdf"
+    return StreamingResponse(
+        buf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+# ══════════════════════════════════════════════════════════════════════════════
+# DASHBOARD
+# ══════════════════════════════════════════════════════════════════════════════
+@app.get("/api/dashboard/{doctor_id}")
+def dashboard(doctor_id: int, db: Session = Depends(get_db)):
+    total_patients  = db.query(Patient).filter(Patient.doctor_id == doctor_id).count()
+    total_examens   = db.query(Examen).filter(Examen.doctor_id == doctor_id).count()
+    en_attente      = db.query(Examen).filter(Examen.doctor_id == doctor_id,
+                                               Examen.statut == "en_attente").count()
+    en_validation   = db.query(Examen).filter(Examen.doctor_id == doctor_id,
+                                               Examen.statut == "en_validation").count()
+    valides         = db.query(Examen).filter(Examen.doctor_id == doctor_id,
+                                               Examen.statut == "valide").count()
+    urgents         = db.query(Examen).filter(Examen.doctor_id == doctor_id,
+                                               Examen.urgent == True,
+                                               Examen.statut != "valide").count()
+
+    # Fractures confirmées
+    fractures = db.query(Validation).join(Examen)\
+                   .filter(Examen.doctor_id == doctor_id,
+                           Validation.fracture_finale == True).count()
+
+    # 5 derniers examens
+    derniers = db.query(Examen).filter(Examen.doctor_id == doctor_id)\
+                 .order_by(Examen.created_at.desc()).limit(5).all()
+
+    return {
+        "stats": {
+            "total_patients":  total_patients,
+            "total_examens":   total_examens,
+            "en_attente":      en_attente,
+            "en_validation":   en_validation,
+            "valides":         valides,
+            "urgents":         urgents,
+            "fractures_confirmees": fractures,
+        },
+        "derniers_examens": [_examen_summary(e) for e in derniers],
     }
 
 # ══════════════════════════════════════════════════════════════════════════════
 # LANCEMENT
 # ══════════════════════════════════════════════════════════════════════════════
 if __name__ == "__main__":
+    init_db()
     print("\n" + "="*60)
-    print("  🦴  FractureAI - API Complète")
+    print("  🦴  FractureAI — API Complète")
     print("="*60)
-    print("\n📍 API disponible sur: http://localhost:8000")
-    print("   - Auth: /api/auth/login, /api/auth/register")
-    print("   - Profile: /api/profile/{user_id}")
-    print("   - Analyse IA: /api/analyze\n")
+    print("📍 http://localhost:8000")
+    print("📖 Docs : http://localhost:8000/docs\n")
     uvicorn.run(app, host="0.0.0.0", port=8000, reload=False)

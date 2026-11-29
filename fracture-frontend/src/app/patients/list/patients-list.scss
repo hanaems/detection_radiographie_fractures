@@ -1,0 +1,199 @@
+.app-layout {
+  min-height: 100vh;
+  background: #0a0e27;
+}
+
+.main-content {
+  margin-left: 250px;
+  padding: 32px;
+  overflow-y: auto;
+  min-height: 100vh;
+  background: #0a0e27;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+
+  h1 { font-size: 24px; font-weight: 700; color: white; margin-bottom: 4px; }
+  p  { font-size: 14px; color: #64748b; }
+}
+
+.btn-primary {
+  display: flex; align-items: center; gap: 8px;
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  color: white; border: none; padding: 12px 20px;
+  border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600;
+  transition: all .2s;
+  &:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(59,130,246,.4); }
+  &:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+}
+
+.search-bar {
+  display: flex; align-items: center; gap: 12px;
+  background: #151b3d; border: 1px solid rgba(59,130,246,.2);
+  border-radius: 10px; padding: 12px 16px; margin-bottom: 24px;
+  svg { color: #64748b; flex-shrink: 0; }
+  input {
+    flex: 1; background: none; border: none; outline: none;
+    color: white; font-size: 14px;
+    &::placeholder { color: #64748b; }
+  }
+}
+
+.loading-state, .empty-state {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 80px 20px; color: #64748b;
+  text-align: center;
+  .empty-icon { font-size: 56px; margin-bottom: 16px; }
+  h3 { color: #94a3b8; font-size: 18px; margin-bottom: 8px; }
+  p  { font-size: 14px; margin-bottom: 20px; }
+}
+
+.spinner {
+  width: 40px; height: 40px; border: 3px solid rgba(59,130,246,.2);
+  border-top-color: #3b82f6; border-radius: 50%;
+  animation: spin 0.8s linear infinite; margin-bottom: 16px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.patients-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+.patient-card {
+  background: #151b3d; border: 1px solid rgba(59,130,246,.2);
+  border-radius: 12px; padding: 20px;
+  display: flex; align-items: center; gap: 16px;
+  cursor: pointer; transition: all .2s;
+
+  &:hover {
+    border-color: #3b82f6;
+    box-shadow: 0 4px 20px rgba(59,130,246,.15);
+    transform: translateY(-2px);
+  }
+}
+
+.patient-avatar {
+  width: 50px; height: 50px; border-radius: 50%;
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 700; color: white;
+  flex-shrink: 0; text-transform: uppercase;
+}
+
+.patient-info {
+  flex: 1; min-width: 0;
+  h3 { font-size: 15px; font-weight: 600; color: white; margin-bottom: 6px; }
+}
+
+.patient-meta {
+  display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;
+  span {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 12px; color: #94a3b8;
+    svg { color: #64748b; }
+  }
+}
+
+.examens-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: rgba(59,130,246,.1); border: 1px solid rgba(59,130,246,.3);
+  color: #93c5fd; font-size: 12px; padding: 3px 10px; border-radius: 20px;
+}
+
+.patient-actions {
+  display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+}
+
+.btn-view {
+  background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.3);
+  color: #93c5fd; padding: 7px 14px; border-radius: 8px;
+  cursor: pointer; font-size: 12px; font-weight: 600;
+  transition: all .2s; white-space: nowrap;
+  &:hover { background: rgba(59,130,246,.3); }
+}
+
+.btn-delete {
+  background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3);
+  color: #f87171; padding: 7px; border-radius: 8px;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: all .2s;
+  &:hover { background: rgba(239,68,68,.25); }
+}
+
+/* Modal */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.7); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000;
+}
+
+.modal {
+  background: #151b3d; border: 1px solid rgba(59,130,246,.3);
+  border-radius: 16px; width: 100%; max-width: 560px;
+  max-height: 90vh; overflow-y: auto;
+
+  &.modal-small { max-width: 400px; }
+}
+
+.modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 20px 24px; border-bottom: 1px solid rgba(59,130,246,.2);
+  h2 { font-size: 18px; font-weight: 700; color: white; }
+}
+
+.modal-close {
+  background: none; border: none; color: #64748b;
+  font-size: 18px; cursor: pointer;
+  &:hover { color: white; }
+}
+
+.modal-body { padding: 20px 24px; color: #94a3b8; font-size: 14px; }
+
+.modal-form { padding: 20px 24px; }
+
+.form-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+}
+
+.form-group {
+  margin-bottom: 16px;
+  label {
+    display: block; font-size: 13px; font-weight: 500;
+    color: #94a3b8; margin-bottom: 6px;
+  }
+  input, select, textarea {
+    width: 100%; background: #0a0e27;
+    border: 1px solid rgba(59,130,246,.2); border-radius: 8px;
+    padding: 10px 14px; color: white; font-size: 14px;
+    outline: none; transition: border-color .2s;
+    &:focus { border-color: #3b82f6; }
+    &::placeholder { color: #475569; }
+  }
+  select option { background: #151b3d; }
+  textarea { resize: vertical; }
+}
+
+.modal-footer {
+  display: flex; justify-content: flex-end; gap: 12px;
+  padding-top: 8px;
+}
+
+.btn-cancel {
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1);
+  color: #94a3b8; padding: 10px 20px; border-radius: 8px;
+  cursor: pointer; font-size: 14px;
+  &:hover { background: rgba(255,255,255,.1); }
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: white; border: none; padding: 10px 20px;
+  border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600;
+}

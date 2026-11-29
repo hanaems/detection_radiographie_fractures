@@ -1,0 +1,148 @@
+<app-sidebar></app-sidebar>
+
+<div class="main-content">
+
+  <div class="loading-state" *ngIf="loading">
+    <div class="spinner"></div><p>Chargement...</p>
+  </div>
+
+  <ng-container *ngIf="!loading && examen">
+
+    <!-- Header -->
+    <div class="page-header">
+      <div class="header-left">
+        <button class="btn-back" (click)="goBack()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          Historique
+        </button>
+        <div>
+          <h1>{{ examen.partie_corps || 'Examen' }} — {{ examen.patient_name }}</h1>
+          <p>{{ formatDate(examen.date_examen) }}
+            <span class="urgent-tag" *ngIf="examen.urgent"> · 🔴 Urgent</span>
+          </p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn-danger-outline" (click)="confirmDelete()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+          </svg>
+          Supprimer
+        </button>
+        <button class="btn-pdf" (click)="downloadPDF()"
+                *ngIf="examen.statut === 'valide' || examen.statut === 'rejete'">
+          📄 Télécharger PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- Statut -->
+    <div class="statut-bar">
+      <span [class]="badgeClass(examen.statut)" style="font-size:14px;padding:8px 18px;">
+        {{ statusLabels[examen.statut || ''] }}
+      </span>
+    </div>
+
+    <!-- Images -->
+    <div class="images-grid" *ngIf="examen.image_originale || examen.image_annotee">
+      <div class="img-card" *ngIf="examen.image_originale">
+        <div class="img-title">📸 Image originale</div>
+        <div class="img-box"><img [src]="examen.image_originale" alt="Originale"></div>
+      </div>
+      <div class="img-card" *ngIf="examen.image_annotee">
+        <div class="img-title">🎯 Image annotée (YOLO)</div>
+        <div class="img-box"><img [src]="examen.image_annotee" alt="Annotée"></div>
+      </div>
+    </div>
+
+    <!-- Résultat IA -->
+    <div class="section-card" *ngIf="examen.ai_result">
+      <h3>Résultat de l'analyse IA</h3>
+      <div class="info-grid">
+        <div class="info-row">
+          <span>Verdict EfficientNet</span>
+          <strong [class.red]="examen.ai_result.eff_prediction === 'Fracture'"
+                  [class.green]="examen.ai_result.eff_prediction !== 'Fracture'">
+            {{ examen.ai_result.eff_prediction }}
+          </strong>
+        </div>
+        <div class="info-row">
+          <span>Confiance</span>
+          <strong>{{ examen.ai_result.eff_confidence }}%</strong>
+        </div>
+        <div class="info-row">
+          <span>Zones YOLO</span>
+          <strong>{{ examen.ai_result.yolo_nb_detections }} détection(s)</strong>
+        </div>
+        <div class="info-row" *ngIf="examen.ai_result && examen.ai_result.yolo_detections && examen.ai_result.yolo_detections.length > 0">
+          <span>Labels</span>
+          <strong>{{ examen.ai_result.yolo_detections[0]?.label }}</strong>
+        </div>
+        <div class="info-row">
+          <span>Accord des modèles</span>
+          <strong [class.green]="examen.ai_result.accord" [class.orange]="!examen.ai_result.accord">
+            {{ examen.ai_result.accord ? 'Oui ✓' : 'Non ⚠️' }}
+          </strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Validation médecin -->
+    <div class="section-card" *ngIf="examen.validation">
+      <h3>Décision du médecin</h3>
+      <div class="info-grid">
+        <div class="info-row">
+          <span>Décision</span>
+          <strong [class.green]="examen.validation.decision === 'confirme'"
+                  [class.orange]="examen.validation.decision === 'corrige'"
+                  [class.red]="examen.validation.decision === 'rejete'">
+            {{ examen.validation.decision === 'confirme' ? '✅ Confirmé' :
+               examen.validation.decision === 'corrige'  ? '✏️ Corrigé'  : '❌ Rejeté' }}
+          </strong>
+        </div>
+        <div class="info-row" *ngIf="examen.validation.fracture_finale !== null">
+          <span>Fracture finale</span>
+          <strong [class.red]="examen.validation.fracture_finale"
+                  [class.green]="!examen.validation.fracture_finale">
+            {{ examen.validation.fracture_finale ? 'Oui' : 'Non' }}
+          </strong>
+        </div>
+        <div class="info-row" *ngIf="examen.validation.type_fracture">
+          <span>Type</span><strong>{{ examen.validation.type_fracture }}</strong>
+        </div>
+        <div class="info-row" *ngIf="examen.validation.localisation">
+          <span>Localisation</span><strong>{{ examen.validation.localisation }}</strong>
+        </div>
+        <div class="info-row" *ngIf="examen.validation.validated_at">
+          <span>Validé le</span><strong>{{ formatDate(examen.validation.validated_at) }}</strong>
+        </div>
+      </div>
+      <div class="observations-box" *ngIf="examen.validation.observations">
+        <div class="obs-label">Observations médicales</div>
+        <p>{{ examen.validation.observations }}</p>
+      </div>
+    </div>
+
+  </ng-container>
+</div>
+
+<!-- Modal suppression -->
+<div class="modal-overlay" *ngIf="showDeleteConfirm" (click)="cancelDelete()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Supprimer cet examen ?</h2>
+    </div>
+    <div class="modal-body">
+      <p>Cette action est irréversible. L'examen, ses résultats IA et son rapport seront supprimés.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" (click)="cancelDelete()">Annuler</button>
+      <button class="btn-danger" (click)="deleteExamen()" [disabled]="deleting">
+        {{ deleting ? 'Suppression...' : 'Supprimer définitivement' }}
+      </button>
+    </div>
+  </div>
+</div>
