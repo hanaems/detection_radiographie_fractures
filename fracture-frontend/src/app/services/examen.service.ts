@@ -82,7 +82,10 @@ export class ExamenService {
   }
 
   downloadRapport(examenId: number): Observable<Blob> {
-    return this.http.get(`${this.api}/examens/${examenId}/rapport`, { responseType: 'blob' });
+    return this.http.get(`${this.api}/examens/${examenId}/rapport`, { 
+      responseType: 'blob',
+      withCredentials: false
+    });
   }
 
   deleteExamen(id: number): Observable<any> {

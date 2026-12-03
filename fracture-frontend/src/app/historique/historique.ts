@@ -18,6 +18,16 @@ export class HistoriqueComponent implements OnInit {
   loading = true;
   search = '';
   filterStatut = '';
+  
+  // Pour la modal de modification
+  showEditModal = false;
+  editingExamen: Examen | null = null;
+  editForm = {
+    partie_corps: '',
+    date_examen: '',
+    urgent: false,
+    observations: ''
+  };
 
   statusLabels: Record<string, string> = {
     en_attente:       'En attente',
@@ -57,6 +67,53 @@ export class HistoriqueComponent implements OnInit {
       return matchSearch && matchStatut;
     });
     this.cdr.markForCheck();
+  }
+
+  // ── Modifier un examen ──────────────────────────────────────────────────
+  openEditModal(examen: Examen) {
+    this.editingExamen = examen;
+    this.editForm = {
+      partie_corps: examen.partie_corps || '',
+      date_examen: examen.date_examen || '',
+      urgent: examen.urgent || false,
+      observations: ''
+    };
+    this.showEditModal = true;
+    this.cdr.markForCheck();
+  }
+
+  closeEditModal() {
+    this.showEditModal = false;
+    this.editingExamen = null;
+    this.cdr.markForCheck();
+  }
+
+  saveEdit() {
+    if (!this.editingExamen?.id) return;
+    
+    // Note: Pour l'instant on ne peut modifier que les infos de base
+    // La vraie modification nécessiterait un endpoint PUT dans le backend
+    alert('Fonctionnalité de modification en cours de développement');
+    this.closeEditModal();
+  }
+
+  // ── Supprimer un examen ─────────────────────────────────────────────────
+  deleteExamen(examen: Examen) {
+    if (!examen.id) return;
+    
+    const confirmMsg = `Êtes-vous sûr de vouloir supprimer l'examen de ${examen.patient_name} (${examen.partie_corps}) ?`;
+    if (!confirm(confirmMsg)) return;
+    
+    this.examenService.deleteExamen(examen.id).subscribe({
+      next: () => {
+        alert('Examen supprimé avec succès');
+        this.loadExamens();
+      },
+      error: (err) => {
+        console.error('Erreur suppression:', err);
+        alert('Erreur lors de la suppression de l\'examen');
+      }
+    });
   }
 
   downloadPDF(e: Examen) {

@@ -46,6 +46,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"]
 )
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -509,224 +510,332 @@ def _val_dict(v: Validation):
 # ══════════════════════════════════════════════════════════════════════════════
 @app.get("/api/examens/{examen_id}/rapport")
 def generate_rapport(examen_id: int, db: Session = Depends(get_db)):
-    e = db.query(Examen).filter(Examen.id == examen_id).first()
-    if not e:        raise HTTPException(404, "Examen non trouvé")
-    if not e.ai_result:   raise HTTPException(400, "Aucune analyse IA pour cet examen")
-    if not e.validation:  raise HTTPException(400, "Examen non encore validé par le médecin")
+    try:
+        e = db.query(Examen).filter(Examen.id == examen_id).first()
+        if not e:        
+            raise HTTPException(404, "Examen non trouvé")
+        if not e.ai_result:   
+            raise HTTPException(400, "Aucune analyse IA pour cet examen")
+        if not e.validation:  
+            raise HTTPException(400, "Examen non encore validé par le médecin")
 
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib import colors
-    from reportlab.lib.units import cm
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.lib.enums import TA_CENTER, TA_LEFT
-    import base64 as b64mod
-    from reportlab.platypus import Image as RLImage
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib import colors
+        from reportlab.lib.units import cm
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.enums import TA_CENTER, TA_LEFT
+        import base64 as b64mod
+        from reportlab.platypus import Image as RLImage
 
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4,
-                            leftMargin=2*cm, rightMargin=2*cm,
-                            topMargin=2*cm, bottomMargin=2*cm)
+        buf = io.BytesIO()
+        doc = SimpleDocTemplate(buf, pagesize=A4,
+                                leftMargin=2*cm, rightMargin=2*cm,
+                                topMargin=2*cm, bottomMargin=2*cm)
 
-    BLUE  = colors.HexColor("#1e3a8a")
-    LBLUE = colors.HexColor("#dbeafe")
-    GRAY  = colors.HexColor("#f1f5f9")
-    GREEN = colors.HexColor("#059669")
-    RED   = colors.HexColor("#dc2626")
-    ORANGE= colors.HexColor("#d97706")
-    W     = A4[0]
+        BLUE  = colors.HexColor("#1e3a8a")
+        LBLUE = colors.HexColor("#dbeafe")
+        GRAY  = colors.HexColor("#f1f5f9")
+        GREEN = colors.HexColor("#059669")
+        RED   = colors.HexColor("#dc2626")
+        ORANGE= colors.HexColor("#d97706")
+        W     = A4[0]
 
-    styles = getSampleStyleSheet()
-    def st(name, **kw):
-        return ParagraphStyle(name, **kw)
+        styles = getSampleStyleSheet()
+        def st(name, **kw):
+            return ParagraphStyle(name, **kw)
 
-    S_TITLE  = st("T",  fontSize=18, fontName="Helvetica-Bold",  textColor=colors.white,  alignment=TA_CENTER)
-    S_H2     = st("H2", fontSize=12, fontName="Helvetica-Bold",  textColor=BLUE,           spaceAfter=4, spaceBefore=10)
-    S_BODY   = st("B",  fontSize=10, fontName="Helvetica",        spaceAfter=3, leading=14)
-    S_SMALL  = st("S",  fontSize=9,  fontName="Helvetica",        textColor=colors.HexColor("#64748b"))
-    S_CENTER = st("C",  fontSize=10, fontName="Helvetica",        alignment=TA_CENTER)
+        S_TITLE  = st("T",  fontSize=18, fontName="Helvetica-Bold",  textColor=colors.white,  alignment=TA_CENTER)
+        S_H2     = st("H2", fontSize=12, fontName="Helvetica-Bold",  textColor=BLUE,           spaceAfter=4, spaceBefore=10)
+        S_BODY   = st("B",  fontSize=10, fontName="Helvetica",        spaceAfter=3, leading=14)
+        S_SMALL  = st("S",  fontSize=9,  fontName="Helvetica",        textColor=colors.HexColor("#64748b"))
+        S_CENTER = st("C",  fontSize=10, fontName="Helvetica",        alignment=TA_CENTER)
 
-    story = []
+        story = []
 
-    # ── En-tête ────────────────────────────────────────────────────────────
-    hdr = Table([[Paragraph("🦴  RAPPORT D'ANALYSE RADIOLOGIQUE", S_TITLE)]],
-                colWidths=[17*cm])
-    hdr.setStyle(TableStyle([
-        ("BACKGROUND", (0,0), (-1,-1), BLUE),
-        ("TOPPADDING", (0,0), (-1,-1), 14),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 14),
-        ("ROUNDEDCORNERS", [6]),
-    ]))
-    story += [hdr, Spacer(1, 0.4*cm)]
-
-    # ── Infos patient / médecin ────────────────────────────────────────────
-    patient = e.patient
-    doctor  = e.doctor
-    info_data = [
-        ["Patient",  f"{patient.first_name} {patient.last_name}",
-         "Médecin",  f"Dr. {doctor.first_name} {doctor.last_name}"],
-        ["Date naissance", str(patient.date_naissance) if patient.date_naissance else "—",
-         "Spécialité", doctor.speciality or "—"],
-        ["Sexe", patient.sexe or "—",
-         "RPPS", doctor.rpps or "—"],
-        ["Téléphone", patient.telephone or "—",
-         "Date examen", str(e.date_examen)],
-        ["Partie du corps", e.partie_corps or "—",
-         "Urgence", "Oui" if e.urgent else "Non"],
-    ]
-    tbl = Table(info_data, colWidths=[3.5*cm, 5*cm, 3.5*cm, 5*cm])
-    tbl.setStyle(TableStyle([
-        ("BACKGROUND",    (0,0), (0,-1), BLUE),
-        ("BACKGROUND",    (2,0), (2,-1), BLUE),
-        ("TEXTCOLOR",     (0,0), (0,-1), colors.white),
-        ("TEXTCOLOR",     (2,0), (2,-1), colors.white),
-        ("ROWBACKGROUNDS",(1,0), (1,-1), [GRAY, colors.white]),
-        ("ROWBACKGROUNDS",(3,0), (3,-1), [GRAY, colors.white]),
-        ("FONTNAME",      (0,0), (-1,-1), "Helvetica"),
-        ("FONTSIZE",      (0,0), (-1,-1), 9),
-        ("VALIGN",        (0,0), (-1,-1), "MIDDLE"),
-        ("LEFTPADDING",   (0,0), (-1,-1), 8),
-        ("RIGHTPADDING",  (0,0), (-1,-1), 8),
-        ("TOPPADDING",    (0,0), (-1,-1), 6),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 6),
-        ("GRID",          (0,0), (-1,-1), 0.4, colors.HexColor("#cbd5e1")),
-    ]))
-    story += [tbl, Spacer(1, 0.4*cm)]
-
-    # ── Résultat IA ────────────────────────────────────────────────────────
-    story.append(Paragraph("RÉSULTAT DE L'ANALYSE IA", S_H2))
-    ai = e.ai_result
-    yolo_dets = json.loads(ai.yolo_detections_json) if ai.yolo_detections_json else []
-    zones_txt = ", ".join(d["label"] for d in yolo_dets) if yolo_dets else "Aucune zone"
-
-    ai_color = RED if ai.eff_prediction == "Fracture" else GREEN
-    ai_data = [
-        ["EfficientNet — Verdict",   ai.eff_prediction,
-         "Confiance",                f"{ai.eff_confidence} %"],
-        ["YOLO — Zones détectées",   zones_txt,
-         "Nombre détections",        str(ai.yolo_nb_detections)],
-        ["Accord des modèles",
-         "Oui ✓" if ai.accord else "Non — Perturbation détectée",
-         "", ""],
-    ]
-    ai_tbl = Table(ai_data, colWidths=[4.5*cm, 4*cm, 4*cm, 4.5*cm])
-    ai_tbl.setStyle(TableStyle([
-        ("BACKGROUND",    (0,0), (0,-1), BLUE),
-        ("BACKGROUND",    (2,0), (2,-2), BLUE),
-        ("TEXTCOLOR",     (0,0), (0,-1), colors.white),
-        ("TEXTCOLOR",     (2,0), (2,-2), colors.white),
-        ("ROWBACKGROUNDS",(1,0), (1,-1), [GRAY, colors.white, GRAY]),
-        ("ROWBACKGROUNDS",(3,0), (3,-1), [GRAY, colors.white, GRAY]),
-        ("SPAN",          (0,2), (0,2)),
-        ("SPAN",          (1,2), (3,2)),
-        ("FONTNAME",      (0,0), (-1,-1), "Helvetica"),
-        ("FONTSIZE",      (0,0), (-1,-1), 9),
-        ("VALIGN",        (0,0), (-1,-1), "MIDDLE"),
-        ("LEFTPADDING",   (0,0), (-1,-1), 8),
-        ("RIGHTPADDING",  (0,0), (-1,-1), 8),
-        ("TOPPADDING",    (0,0), (-1,-1), 6),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 6),
-        ("GRID",          (0,0), (-1,-1), 0.4, colors.HexColor("#cbd5e1")),
-    ]))
-    story += [ai_tbl, Spacer(1, 0.4*cm)]
-
-    # ── Validation médecin ─────────────────────────────────────────────────
-    story.append(Paragraph("DÉCISION DU MÉDECIN", S_H2))
-    val = e.validation
-    dec_colors = {"confirme": GREEN, "corrige": ORANGE, "rejete": RED}
-    dec_labels = {"confirme": "Confirmé ✓", "corrige": "Corrigé ✏️", "rejete": "Rejeté ✗"}
-    dec_color  = dec_colors.get(val.decision, BLUE)
-    dec_label  = dec_labels.get(val.decision, val.decision)
-
-    val_data = [
-        ["Décision",        dec_label,
-         "Fracture finale", "Oui" if val.fracture_finale else "Non"],
-        ["Type de fracture", val.type_fracture or "—",
-         "Localisation",     val.localisation or "—"],
-        ["Date validation",  str(val.validated_at)[:16], "", ""],
-    ]
-    val_tbl = Table(val_data, colWidths=[4.5*cm, 4*cm, 4*cm, 4.5*cm])
-    val_tbl.setStyle(TableStyle([
-        ("BACKGROUND",    (0,0), (0,-1), BLUE),
-        ("BACKGROUND",    (2,0), (2,-2), BLUE),
-        ("TEXTCOLOR",     (0,0), (0,-1), colors.white),
-        ("TEXTCOLOR",     (2,0), (2,-2), colors.white),
-        ("ROWBACKGROUNDS",(1,0), (1,-1), [GRAY, colors.white, GRAY]),
-        ("ROWBACKGROUNDS",(3,0), (3,-1), [GRAY, colors.white, GRAY]),
-        ("SPAN",          (0,2), (0,2)),
-        ("SPAN",          (1,2), (3,2)),
-        ("FONTNAME",      (0,0), (-1,-1), "Helvetica"),
-        ("FONTSIZE",      (0,0), (-1,-1), 9),
-        ("VALIGN",        (0,0), (-1,-1), "MIDDLE"),
-        ("LEFTPADDING",   (0,0), (-1,-1), 8),
-        ("RIGHTPADDING",  (0,0), (-1,-1), 8),
-        ("TOPPADDING",    (0,0), (-1,-1), 6),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 6),
-        ("GRID",          (0,0), (-1,-1), 0.4, colors.HexColor("#cbd5e1")),
-    ]))
-    story += [val_tbl, Spacer(1, 0.3*cm)]
-
-    # Observations
-    if val.observations:
-        story.append(Paragraph("Observations médicales :", S_H2))
-        obs_tbl = Table([[Paragraph(val.observations, S_BODY)]],
-                        colWidths=[17*cm])
-        obs_tbl.setStyle(TableStyle([
-            ("BACKGROUND",    (0,0), (-1,-1), LBLUE),
-            ("LEFTPADDING",   (0,0), (-1,-1), 12),
-            ("RIGHTPADDING",  (0,0), (-1,-1), 12),
-            ("TOPPADDING",    (0,0), (-1,-1), 10),
-            ("BOTTOMPADDING", (0,0), (-1,-1), 10),
-            ("BOX",           (0,0), (-1,-1), 1, BLUE),
+        # ── En-tête ────────────────────────────────────────────────────────────
+        hdr = Table([[Paragraph("🦴  RAPPORT D'ANALYSE RADIOLOGIQUE", S_TITLE)]],
+                    colWidths=[17*cm])
+        hdr.setStyle(TableStyle([
+            ("BACKGROUND", (0,0), (-1,-1), BLUE),
+            ("TOPPADDING", (0,0), (-1,-1), 14),
+            ("BOTTOMPADDING", (0,0), (-1,-1), 14),
+            ("ROUNDEDCORNERS", [6]),
         ]))
-        story += [obs_tbl, Spacer(1, 0.3*cm)]
+        story += [hdr, Spacer(1, 0.4*cm)]
 
-    # ── Images ────────────────────────────────────────────────────────────
-    if e.image_originale or e.image_annotee:
-        story.append(Paragraph("IMAGES RADIOLOGIQUES", S_H2))
-        img_cells = []
-        for label, b64str in [("Image originale", e.image_originale),
-                               ("Image annotée (YOLO)", e.image_annotee)]:
-            if b64str:
-                raw = b64str.split(",")[1] if "," in b64str else b64str
-                img_data = b64mod.b64decode(raw)
-                img_buf  = io.BytesIO(img_data)
-                rl_img   = RLImage(img_buf, width=7.5*cm, height=7.5*cm,
-                                   kind="proportional")
-                img_cells.append([Paragraph(label, S_CENTER), rl_img])
-            else:
-                img_cells.append([Paragraph(label, S_CENTER),
-                                   Paragraph("—", S_CENTER)])
-        img_tbl = Table([[img_cells[0][1], img_cells[1][1]]],
-                        colWidths=[8.5*cm, 8.5*cm])
-        lbl_tbl = Table([[Paragraph("Image originale", S_CENTER),
-                          Paragraph("Image annotée (YOLO)", S_CENTER)]],
-                        colWidths=[8.5*cm, 8.5*cm])
-        story += [lbl_tbl, img_tbl, Spacer(1, 0.4*cm)]
+        # ── Infos patient / médecin ────────────────────────────────────────────
+        patient = e.patient
+        doctor  = e.doctor
+        info_data = [
+            ["Patient",  f"{patient.first_name} {patient.last_name}",
+             "Médecin",  f"Dr. {doctor.first_name} {doctor.last_name}"],
+            ["Date naissance", str(patient.date_naissance) if patient.date_naissance else "—",
+             "Spécialité", doctor.speciality or "—"],
+            ["Sexe", patient.sexe or "—",
+             "RPPS", doctor.rpps or "—"],
+            ["Téléphone", patient.telephone or "—",
+             "Date examen", str(e.date_examen)],
+            ["Partie du corps", e.partie_corps or "—",
+             "Urgence", "Oui" if e.urgent else "Non"],
+        ]
+        tbl = Table(info_data, colWidths=[3.5*cm, 5*cm, 3.5*cm, 5*cm])
+        tbl.setStyle(TableStyle([
+            ("BACKGROUND",    (0,0), (0,-1), BLUE),
+            ("BACKGROUND",    (2,0), (2,-1), BLUE),
+            ("TEXTCOLOR",     (0,0), (0,-1), colors.white),
+            ("TEXTCOLOR",     (2,0), (2,-1), colors.white),
+            ("ROWBACKGROUNDS",(1,0), (1,-1), [GRAY, colors.white]),
+            ("ROWBACKGROUNDS",(3,0), (3,-1), [GRAY, colors.white]),
+            ("FONTNAME",      (0,0), (-1,-1), "Helvetica"),
+            ("FONTSIZE",      (0,0), (-1,-1), 9),
+            ("VALIGN",        (0,0), (-1,-1), "MIDDLE"),
+            ("LEFTPADDING",   (0,0), (-1,-1), 8),
+            ("RIGHTPADDING",  (0,0), (-1,-1), 8),
+            ("TOPPADDING",    (0,0), (-1,-1), 6),
+            ("BOTTOMPADDING", (0,0), (-1,-1), 6),
+            ("GRID",          (0,0), (-1,-1), 0.4, colors.HexColor("#cbd5e1")),
+        ]))
+        story += [tbl, Spacer(1, 0.4*cm)]
 
-    # ── Pied de page ───────────────────────────────────────────────────────
-    story.append(HRFlowable(width="100%", thickness=0.5,
-                             color=colors.HexColor("#cbd5e1")))
-    story.append(Spacer(1, 0.2*cm))
-    story.append(Paragraph(
-        "⚕️ Ce rapport est généré automatiquement par FractureAI et validé par un médecin. "
-        "Il ne remplace pas un avis médical complet.",
-        st("foot", fontSize=8, textColor=colors.HexColor("#94a3b8"), alignment=TA_CENTER)
-    ))
+        # ── Résultat IA ────────────────────────────────────────────────────────
+        story.append(Paragraph("RÉSULTAT DE L'ANALYSE IA", S_H2))
+        ai = e.ai_result
+        yolo_dets = json.loads(ai.yolo_detections_json) if ai.yolo_detections_json else []
+        zones_txt = ", ".join(d["label"] for d in yolo_dets) if yolo_dets else "Aucune zone"
 
-    doc.build(story)
-    buf.seek(0)
+        ai_color = RED if ai.eff_prediction == "Fracture" else GREEN
+        ai_data = [
+            ["EfficientNet — Verdict",   ai.eff_prediction,
+             "Confiance",                f"{ai.eff_confidence} %"],
+            ["YOLO — Zones détectées",   zones_txt,
+             "Nombre détections",        str(ai.yolo_nb_detections)],
+            ["Accord des modèles",
+             "Oui ✓" if ai.accord else "Non — Perturbation détectée",
+             "", ""],
+        ]
+        ai_tbl = Table(ai_data, colWidths=[4.5*cm, 4*cm, 4*cm, 4.5*cm])
+        ai_tbl.setStyle(TableStyle([
+            ("BACKGROUND",    (0,0), (0,-1), BLUE),
+            ("BACKGROUND",    (2,0), (2,-2), BLUE),
+            ("TEXTCOLOR",     (0,0), (0,-1), colors.white),
+            ("TEXTCOLOR",     (2,0), (2,-2), colors.white),
+            ("ROWBACKGROUNDS",(1,0), (1,-1), [GRAY, colors.white, GRAY]),
+            ("ROWBACKGROUNDS",(3,0), (3,-1), [GRAY, colors.white, GRAY]),
+            ("SPAN",          (0,2), (0,2)),
+            ("SPAN",          (1,2), (3,2)),
+            ("FONTNAME",      (0,0), (-1,-1), "Helvetica"),
+            ("FONTSIZE",      (0,0), (-1,-1), 9),
+            ("VALIGN",        (0,0), (-1,-1), "MIDDLE"),
+            ("LEFTPADDING",   (0,0), (-1,-1), 8),
+            ("RIGHTPADDING",  (0,0), (-1,-1), 8),
+            ("TOPPADDING",    (0,0), (-1,-1), 6),
+            ("BOTTOMPADDING", (0,0), (-1,-1), 6),
+            ("GRID",          (0,0), (-1,-1), 0.4, colors.HexColor("#cbd5e1")),
+        ]))
+        story += [ai_tbl, Spacer(1, 0.4*cm)]
 
-    filename = f"rapport_examen_{examen_id}_{patient.last_name}.pdf"
-    return StreamingResponse(
-        buf,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
-    )
+        # ── Validation médecin ─────────────────────────────────────────────────
+        story.append(Paragraph("DÉCISION DU MÉDECIN", S_H2))
+        val = e.validation
+        dec_colors = {"confirme": GREEN, "corrige": ORANGE, "rejete": RED}
+        dec_labels = {"confirme": "Confirmé ✓", "corrige": "Corrigé ✏️", "rejete": "Rejeté ✗"}
+        dec_color  = dec_colors.get(val.decision, BLUE)
+        dec_label  = dec_labels.get(val.decision, val.decision)
 
+        val_data = [
+            ["Décision",        dec_label,
+             "Fracture finale", "Oui" if val.fracture_finale else "Non"],
+            ["Type de fracture", val.type_fracture or "—",
+             "Localisation",     val.localisation or "—"],
+            ["Date validation",  str(val.validated_at)[:16], "", ""],
+        ]
+        val_tbl = Table(val_data, colWidths=[4.5*cm, 4*cm, 4*cm, 4.5*cm])
+        val_tbl.setStyle(TableStyle([
+            ("BACKGROUND",    (0,0), (0,-1), BLUE),
+            ("BACKGROUND",    (2,0), (2,-2), BLUE),
+            ("TEXTCOLOR",     (0,0), (0,-1), colors.white),
+            ("TEXTCOLOR",     (2,0), (2,-2), colors.white),
+            ("ROWBACKGROUNDS",(1,0), (1,-1), [GRAY, colors.white, GRAY]),
+            ("ROWBACKGROUNDS",(3,0), (3,-1), [GRAY, colors.white, GRAY]),
+            ("SPAN",          (0,2), (0,2)),
+            ("SPAN",          (1,2), (3,2)),
+            ("FONTNAME",      (0,0), (-1,-1), "Helvetica"),
+            ("FONTSIZE",      (0,0), (-1,-1), 9),
+            ("VALIGN",        (0,0), (-1,-1), "MIDDLE"),
+            ("LEFTPADDING",   (0,0), (-1,-1), 8),
+            ("RIGHTPADDING",  (0,0), (-1,-1), 8),
+            ("TOPPADDING",    (0,0), (-1,-1), 6),
+            ("BOTTOMPADDING", (0,0), (-1,-1), 6),
+            ("GRID",          (0,0), (-1,-1), 0.4, colors.HexColor("#cbd5e1")),
+        ]))
+        story += [val_tbl, Spacer(1, 0.3*cm)]
+
+        # Observations
+        if val.observations:
+            story.append(Paragraph("Observations médicales :", S_H2))
+            obs_tbl = Table([[Paragraph(val.observations, S_BODY)]],
+                            colWidths=[17*cm])
+            obs_tbl.setStyle(TableStyle([
+                ("BACKGROUND",    (0,0), (-1,-1), LBLUE),
+                ("LEFTPADDING",   (0,0), (-1,-1), 12),
+                ("RIGHTPADDING",  (0,0), (-1,-1), 12),
+                ("TOPPADDING",    (0,0), (-1,-1), 10),
+                ("BOTTOMPADDING", (0,0), (-1,-1), 10),
+                ("BOX",           (0,0), (-1,-1), 1, BLUE),
+            ]))
+            story += [obs_tbl, Spacer(1, 0.3*cm)]
+
+        # ── Images (optionnel, peut causer des erreurs) ────────────────────────
+        try:
+            if e.image_originale or e.image_annotee:
+                story.append(Paragraph("IMAGES RADIOLOGIQUES", S_H2))
+                img_cells = []
+                for label, b64str in [("Image originale", e.image_originale),
+                                       ("Image annotée (YOLO)", e.image_annotee)]:
+                    if b64str:
+                        raw = b64str.split(",")[1] if "," in b64str else b64str
+                        img_data = b64mod.b64decode(raw)
+                        img_buf  = io.BytesIO(img_data)
+                        rl_img   = RLImage(img_buf, width=7.5*cm, height=7.5*cm,
+                                           kind="proportional")
+                        img_cells.append([Paragraph(label, S_CENTER), rl_img])
+                    else:
+                        img_cells.append([Paragraph(label, S_CENTER),
+                                           Paragraph("—", S_CENTER)])
+                
+                if len(img_cells) == 2:
+                    img_tbl = Table([[img_cells[0][1], img_cells[1][1]]],
+                                    colWidths=[8.5*cm, 8.5*cm])
+                    lbl_tbl = Table([[Paragraph("Image originale", S_CENTER),
+                                      Paragraph("Image annotée (YOLO)", S_CENTER)]],
+                                    colWidths=[8.5*cm, 8.5*cm])
+                    story += [lbl_tbl, img_tbl, Spacer(1, 0.4*cm)]
+        except Exception as img_err:
+            print(f"Erreur images PDF: {img_err}")
+            # Continue sans images
+
+        # ── Pied de page ───────────────────────────────────────────────────────
+        story.append(HRFlowable(width="100%", thickness=0.5,
+                                 color=colors.HexColor("#cbd5e1")))
+        story.append(Spacer(1, 0.2*cm))
+        story.append(Paragraph(
+            "⚕️ Ce rapport est généré automatiquement par FractureAI et validé par un médecin. "
+            "Il ne remplace pas un avis médical complet.",
+            st("foot", fontSize=8, textColor=colors.HexColor("#94a3b8"), alignment=TA_CENTER)
+        ))
+
+        doc.build(story)
+        buf.seek(0)
+
+        filename = f"rapport_examen_{examen_id}_{patient.last_name}.pdf"
+        return StreamingResponse(
+            buf,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f"attachment; filename={filename}",
+                "Content-Type": "application/pdf"
+            }
+        )
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Erreur génération PDF: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(500, f"Erreur lors de la génération du rapport: {str(e)}")
+
+# ══════════════════════════════════════════════════════════════════════════════
 # ══════════════════════════════════════════════════════════════════════════════
 # DASHBOARD
 # ══════════════════════════════════════════════════════════════════════════════
+# IMPORTANT: /stats doit être AVANT /{doctor_id} pour éviter le conflit de routes
+@app.get("/api/dashboard/stats")
+def get_dashboard_stats(db: Session = Depends(get_db)):
+    try:
+        from sqlalchemy import func
+        from datetime import datetime, timedelta
+        
+        # Statistiques
+        total_patients = db.query(func.count(Patient.id)).scalar() or 0
+        total_examens = db.query(func.count(Examen.id)).scalar() or 0
+        
+        # Fractures traitées = examens validés avec fracture
+        fractures_traitees = db.query(func.count(Validation.id))\
+            .filter(Validation.fracture_finale == True).scalar() or 0
+        
+        # Rendez-vous = examens urgents en attente
+        rendez_vous = db.query(func.count(Examen.id))\
+            .filter(Examen.urgent == True, Examen.statut.in_(["en_attente", "en_analyse"])).scalar() or 0
+        
+        # Suivis = examens validés récents (30 derniers jours)
+        date_30j = datetime.now() - timedelta(days=30)
+        suivis = db.query(func.count(Examen.id))\
+            .filter(Examen.statut == "valide", Examen.created_at >= date_30j).scalar() or 0
+        
+        # Patients récents (tous les patients)
+        recent_patients_data = db.query(Patient)\
+            .order_by(Patient.created_at.desc()).limit(10).all()
+        
+        recent_patients = []
+        for p in recent_patients_data:
+            last_exam = db.query(Examen).filter(Examen.patient_id == p.id)\
+                .order_by(Examen.created_at.desc()).first()
+            
+            age = None
+            if p.date_naissance:
+                today_date = datetime.now().date()
+                age = today_date.year - p.date_naissance.year - \
+                      ((today_date.month, today_date.day) < (p.date_naissance.month, p.date_naissance.day))
+            
+            recent_patients.append({
+                "id": p.id,
+                "name": f"{p.first_name} {p.last_name}",
+                "age": age if age else "—",
+                "lastVisit": str(last_exam.date_examen) if last_exam else str(p.created_at.date()),
+                "status": "En traitement" if last_exam and last_exam.statut == "valide" else "Consultation"
+            })
+        
+        # Rendez-vous à venir (examens récents)
+        upcoming_exams = db.query(Examen)\
+            .order_by(Examen.date_examen.desc()).limit(5).all()
+        
+        upcoming_appointments = []
+        for e in upcoming_exams:
+            upcoming_appointments.append({
+                "patient": f"{e.patient.first_name} {e.patient.last_name}" if e.patient else "—",
+                "date": str(e.date_examen),
+                "time": "09:00",
+                "type": "Urgent" if e.urgent else "Consultation"
+            })
+        
+        return {
+            "stats": {
+                "patientsInscrits": total_patients,
+                "fracturesTraitees": fractures_traitees,
+                "rendezVous": rendez_vous,
+                "suivis": suivis
+            },
+            "recentPatients": recent_patients,
+            "upcomingAppointments": upcoming_appointments
+        }
+    except Exception as e:
+        print(f"Erreur dashboard stats: {e}")
+        import traceback
+        traceback.print_exc()
+        # Retourner des valeurs par défaut au lieu de crasher
+        return {
+            "stats": {
+                "patientsInscrits": 0,
+                "fracturesTraitees": 0,
+                "rendezVous": 0,
+                "suivis": 0
+            },
+            "recentPatients": [],
+            "upcomingAppointments": []
+        }
+
 @app.get("/api/dashboard/{doctor_id}")
 def dashboard(doctor_id: int, db: Session = Depends(get_db)):
     total_patients  = db.query(Patient).filter(Patient.doctor_id == doctor_id).count()

@@ -1,175 +1,132 @@
 <div class="dashboard-layout">
-  <!-- Sidebar Navigation -->
   <app-sidebar></app-sidebar>
 
-  <!-- Main Content -->
   <main class="main-content">
-    <!-- Content Grid -->
-    <div class="content-grid">
-      <!-- Left: Image Viewer -->
-      <div class="image-section">
-        <div class="image-viewer">
-          <div class="image-tools">
-            <button class="tool-btn" title="Plein écran" (click)="toggleFullscreen()" *ngIf="selectedImage">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
-              </svg>
-            </button>
-          </div>
-          
-          <div class="image-container" *ngIf="!selectedImage">
-            <div class="upload-area" (click)="fileInput.click()">
-              <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-              </svg>
-              <p>Cliquez pour télécharger une radiographie</p>
-              <span>ou glissez-déposez ici</span>
-            </div>
-            <input
-              type="file"
-              #fileInput
-              (change)="onFileSelected($event)"
-              accept="image/*"
-              style="display: none"
-            />
-          </div>
-
-          <div class="image-container" *ngIf="selectedImage && !analysisResult">
-            <img [src]="selectedImage" alt="Radiographie" />
-          </div>
-
-          <!-- Images après analyse -->
-          <div class="analysis-images" *ngIf="analysisResult">
-            <div class="image-compare">
-              <div class="compare-item">
-                <h4>Image originale</h4>
-                <img [src]="selectedImage" alt="Original" />
-              </div>
-              <div class="compare-item">
-                <h4>Image annotée (YOLO)</h4>
-                <img [src]="analysisResult.annotatedImage" alt="Annotée" />
-              </div>
-            </div>
-          </div>
-
-          <div class="image-controls" *ngIf="selectedImage">
-            <button class="btn-analyze" (click)="analyzeImage()" [disabled]="analyzing">
-              <svg *ngIf="!analyzing" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-              </svg>
-              <span *ngIf="!analyzing">Analyser avec IA</span>
-              <span *ngIf="analyzing">Analyse en cours...</span>
-            </button>
-          </div>
-        </div>
-
-
-      </div>
-
-      <!-- Right: Analysis Results -->
-      <div class="results-section">
-        <!-- AI Results Card -->
-        <div class="result-card ai-results" *ngIf="analysisResult">
-          <div class="result-header">
-            <h3>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <path d="M12 16v-4M12 8h.01"></path>
-              </svg>
-              Résultats de l'analyse IA
-            </h3>
-            <button class="btn-new-analysis" (click)="resetAnalysis()">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="1 4 1 10 7 10"></polyline>
-                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-              </svg>
-              Nouvelle analyse
-            </button>
-          </div>
-
-          <!-- Accord ou désaccord -->
-          <div class="agreement-banner" [class.agree]="analysisResult.agreement" [class.disagree]="!analysisResult.agreement">
-            <svg *ngIf="analysisResult.agreement" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-            <svg *ngIf="!analysisResult.agreement" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-            </svg>
-            <span *ngIf="analysisResult.agreement">Les deux modèles sont en accord</span>
-            <span *ngIf="!analysisResult.agreement">⚠️ Désaccord entre les modèles - Vérification recommandée</span>
-          </div>
-
-          <!-- EfficientNet Results -->
-          <div class="model-result">
-            <h4>🧠 EfficientNet B0 (Classification)</h4>
-            <div class="diagnosis-main" [class.fracture]="analysisResult.fractured" [class.normal]="!analysisResult.fractured">
-              <svg *ngIf="analysisResult.fractured" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                <line x1="12" y1="9" x2="12" y2="13"></line>
-                <line x1="12" y1="17" x2="12.01" y2="17"></line>
-              </svg>
-              <svg *ngIf="!analysisResult.fractured" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-              <div>
-                <p class="diagnosis-text">{{analysisResult.efficientnet.prediction}}</p>
-                <div class="confidence-badge">
-                  Confiance : {{analysisResult.efficientnet.confidence}}%
-                </div>
-              </div>
-            </div>
-            <div class="probabilities">
-              <div class="prob-item">
-                <span>Probabilité Fracture</span>
-                <div class="prob-bar">
-                  <div class="prob-fill red" [style.width.%]="analysisResult.efficientnet.prob_fracture"></div>
-                </div>
-                <strong>{{analysisResult.efficientnet.prob_fracture}}%</strong>
-              </div>
-              <div class="prob-item">
-                <span>Probabilité Normal</span>
-                <div class="prob-bar">
-                  <div class="prob-fill green" [style.width.%]="analysisResult.efficientnet.prob_normal"></div>
-                </div>
-                <strong>{{analysisResult.efficientnet.prob_normal}}%</strong>
-              </div>
-            </div>
-          </div>
-
-          <!-- YOLO Results -->
-          <div class="model-result">
-            <h4>🎯 YOLOv8 (Détection et localisation)</h4>
-            <div class="yolo-summary">
-              <span class="detection-count">{{analysisResult.yolo.detections}} zone(s) détectée(s)</span>
-            </div>
-            <div class="yolo-zones" *ngIf="analysisResult.yolo.zones.length > 0">
-              <div class="zone-item" *ngFor="let zone of analysisResult.yolo.zones">
-                <span class="zone-label">{{zone.label}}</span>
-                <span class="zone-conf" [style.color]="zone.color">{{zone.confidence}}%</span>
-              </div>
-            </div>
-            <div class="no-detection" *ngIf="analysisResult.yolo.detections === 0">
-              <p>Aucune zone suspecte détectée</p>
-            </div>
-          </div>
-        </div>
-
-
+    <!-- Header -->
+    <div class="page-header">
+      <div>
+        <h1>Tableau de bord</h1>
+        <p>Vue d'ensemble de l'activité et des statistiques</p>
       </div>
     </div>
 
-    <!-- Modal Plein écran -->
-    <div class="fullscreen-modal" *ngIf="isFullscreen" (click)="toggleFullscreen()">
-      <div class="fullscreen-content" (click)="$event.stopPropagation()">
-        <button class="btn-close-fullscreen" (click)="toggleFullscreen()">
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon blue">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path>
           </svg>
-        </button>
-        <img [src]="analysisResult ? analysisResult.annotatedImage : selectedImage" alt="Vue plein écran" />
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Patients inscrits</div>
+          <div class="stat-value">{{stats.patientsInscrits}}</div>
+          <div class="stat-change positive">+12 ce mois</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon red">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+          </svg>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Fractures traitées</div>
+          <div class="stat-value">{{stats.fracturesTraitees}}</div>
+          <div class="stat-change positive">+8 cette semaine</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon green">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Rendez-vous</div>
+          <div class="stat-value">{{stats.rendezVous}}</div>
+          <div class="stat-change neutral">Cette semaine</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon orange">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Suivis en cours</div>
+          <div class="stat-value">{{stats.suivis}}</div>
+          <div class="stat-change neutral">En traitement</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tables Row -->
+    <div class="tables-row">
+      <!-- Patients récents -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3>Patients récents</h3>
+          <a [routerLink]="['/patients']" class="link-view-all">Voir tous →</a>
+        </div>
+        <div class="table-content">
+          <table>
+            <thead>
+              <tr>
+                <th>Patient</th>
+                <th>Âge</th>
+                <th>Dernière visite</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let patient of recentPatients">
+                <td><strong>{{patient.name}}</strong></td>
+                <td>{{patient.age}} ans</td>
+                <td>{{patient.lastVisit}}</td>
+                <td><span class="status-badge">{{patient.status}}</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Rendez-vous à venir -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3>Rendez-vous à venir</h3>
+          <a [routerLink]="['/dashboard']" class="link-view-all">Voir tous →</a>
+        </div>
+        <div class="table-content">
+          <table>
+            <thead>
+              <tr>
+                <th>Patient</th>
+                <th>Date</th>
+                <th>Heure</th>
+                <th>Type</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let appt of upcomingAppointments">
+                <td><strong>{{appt.patient}}</strong></td>
+                <td>{{appt.date}}</td>
+                <td>{{appt.time}}</td>
+                <td><span class="status-badge">{{appt.type}}</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </main>

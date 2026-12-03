@@ -164,15 +164,34 @@ export class AnalysesComponent implements OnInit {
 
   // ── Télécharger PDF ──────────────────────────────────────────────────────
   downloadPDF() {
-    if (!this.examenId) return;
+    if (!this.examenId) {
+      alert('Erreur: Aucun examen disponible');
+      return;
+    }
+    
+    console.log('Téléchargement PDF pour examen:', this.examenId);
+    
     this.examenService.downloadRapport(this.examenId).subscribe({
       next: (blob) => {
+        console.log('PDF reçu, taille:', blob.size);
+        
+        if (blob.size === 0) {
+          alert('Erreur: Le PDF est vide');
+          return;
+        }
+        
         const url = URL.createObjectURL(blob);
-        const a   = document.createElement('a');
-        a.href    = url;
-        a.download = `rapport_examen_${this.examenId}.pdf`;
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `rapport_examen_${this.examenId}_${Date.now()}.pdf`;
+        document.body.appendChild(a);
         a.click();
-        URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 100);
+      },
+      error: (err) => {
+        console.error('Erreur téléchargement PDF:', err);
+        alert('Erreur lors du téléchargement du rapport PDF');
       }
     });
   }
