@@ -34,7 +34,8 @@ export class AnalysesComponent implements OnInit {
   examenId: number | null = null;
   aiResult: any = null;
   imageOriginale = '';
-  imageAnnotee  = '';
+  imageAnnotee   = '';
+  imageGradcam   = '';
 
   // ── Validation ───────────────────────────────────────────────────────────
   decision = 'confirme';
@@ -117,9 +118,10 @@ export class AnalysesComponent implements OnInit {
         // 2. Analyser
         this.examenService.analyzeExamen(this.examenId, this.selectedFile!).subscribe({
           next: (result) => {
-            this.aiResult      = result;
-            this.imageOriginale = result.images.originale;
-            this.imageAnnotee   = result.images.annotee;
+            this.aiResult       = result;
+            this.imageOriginale  = result.images.originale;
+            this.imageAnnotee    = result.images.annotee;
+            this.imageGradcam    = result.images.gradcam || result.images.originale;
             // Préremplir la validation
             this.fractureFinaleBool = result.efficientnet.prediction === 'Fracture';
             if (result.yolo.zones?.length > 0) {
@@ -208,6 +210,9 @@ export class AnalysesComponent implements OnInit {
     this.imagePreview      = null;
     this.aiResult          = null;
     this.examenId          = null;
+    this.imageOriginale    = '';
+    this.imageAnnotee      = '';
+    this.imageGradcam      = '';
     this.decision          = 'confirme';
     this.observations      = '';
     this.typeCorrection    = '';

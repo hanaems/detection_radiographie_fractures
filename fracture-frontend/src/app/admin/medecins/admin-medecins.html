@@ -1,0 +1,98 @@
+<app-admin-sidebar></app-admin-sidebar>
+
+<div class="main-content">
+  <div class="page-header">
+    <div>
+      <h1>Gestion des médecins</h1>
+      <p>{{ medecins.length }} médecin(s) inscrit(s)</p>
+    </div>
+  </div>
+
+  <!-- Recherche -->
+  <div class="search-bar">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+    <input type="text" placeholder="Rechercher par nom, email ou spécialité..."
+           [(ngModel)]="search" (input)="applySearch()">
+  </div>
+
+  <div class="loading-state" *ngIf="loading">
+    <div class="spinner"></div><p>Chargement...</p>
+  </div>
+
+  <div class="empty-state" *ngIf="!loading && filtered.length === 0">
+    <div style="font-size:48px;margin-bottom:14px;">👨‍⚕️</div>
+    <h3>Aucun médecin trouvé</h3>
+  </div>
+
+  <div class="table-wrap" *ngIf="!loading && filtered.length > 0">
+    <table>
+      <thead>
+        <tr>
+          <th>Médecin</th>
+          <th>Spécialité</th>
+          <th>Patients</th>
+          <th>Examens</th>
+          <th>Inscription</th>
+          <th>Dernière connexion</th>
+          <th>Statut</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let m of filtered">
+          <td>
+            <div class="medecin-cell">
+              <div class="avatar">{{ (m.first_name||'?')[0] }}{{ (m.last_name||'')[0] }}</div>
+              <div>
+                <div class="medecin-name">Dr. {{ m.full_name }}</div>
+                <div class="medecin-email">{{ m.email }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="text-muted">{{ m.speciality || '—' }}</td>
+          <td class="text-center">{{ m.nb_patients }}</td>
+          <td class="text-center">{{ m.nb_examens }}</td>
+          <td class="text-muted">{{ formatDate(m.created_at) }}</td>
+          <td class="text-muted">{{ m.last_login ? formatDate(m.last_login) : 'Jamais' }}</td>
+          <td>
+            <span [class]="m.is_active ? 'badge-active' : 'badge-inactive'">
+              {{ m.is_active ? '✓ Actif' : '✗ Inactif' }}
+            </span>
+          </td>
+          <td>
+            <div class="actions">
+              <button [class]="m.is_active ? 'btn-warn' : 'btn-success'"
+                      (click)="toggle(m.id)">
+                {{ m.is_active ? 'Désactiver' : 'Activer' }}
+              </button>
+              <button class="btn-danger" (click)="confirmDelete(m.id)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                </svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal suppression -->
+<div class="modal-overlay" *ngIf="deleteConfirmId" (click)="cancelDelete()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header"><h2>Supprimer ce médecin ?</h2></div>
+    <div class="modal-body">
+      <p>Tous ses patients et examens seront également supprimés. Cette action est irréversible.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" (click)="cancelDelete()">Annuler</button>
+      <button class="btn-danger-full" (click)="deleteConfirmed()" [disabled]="deleting">
+        {{ deleting ? 'Suppression...' : 'Supprimer définitivement' }}
+      </button>
+    </div>
+  </div>
+</div>

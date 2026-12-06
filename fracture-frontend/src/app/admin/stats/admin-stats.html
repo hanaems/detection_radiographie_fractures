@@ -1,0 +1,108 @@
+<app-admin-sidebar></app-admin-sidebar>
+
+<div class="main-content">
+  <div class="page-header">
+    <h1>Statistiques globales</h1>
+    <p>Analyse des données de la plateforme</p>
+  </div>
+
+  <div class="loading-state" *ngIf="loading">
+    <div class="spinner"></div><p>Chargement...</p>
+  </div>
+
+  <ng-container *ngIf="!loading && stats">
+    <div class="stats-layout">
+
+      <!-- Types de fractures -->
+      <div class="chart-card">
+        <h3>🦴 Types de fractures détectées</h3>
+        <div class="empty-chart" *ngIf="!stats.top_fractures?.length">
+          Aucune donnée disponible
+        </div>
+        <div class="bar-chart" *ngIf="stats.top_fractures?.length">
+          <div class="bar-item" *ngFor="let f of stats.top_fractures">
+            <div class="bar-label">{{ f.label }}</div>
+            <div class="bar-track">
+              <div class="bar-fill indigo"
+                   [style.width.%]="getPercent(f.count, getMaxCount(stats.top_fractures,'count'))">
+              </div>
+            </div>
+            <div class="bar-value">{{ f.count }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Parties du corps -->
+      <div class="chart-card">
+        <h3>🩻 Parties du corps les plus analysées</h3>
+        <div class="empty-chart" *ngIf="!stats.top_parties?.length">
+          Aucune donnée disponible
+        </div>
+        <div class="bar-chart" *ngIf="stats.top_parties?.length">
+          <div class="bar-item" *ngFor="let p of stats.top_parties">
+            <div class="bar-label">{{ p.partie }}</div>
+            <div class="bar-track">
+              <div class="bar-fill blue"
+                   [style.width.%]="getPercent(p.count, getMaxCount(stats.top_parties,'count'))">
+              </div>
+            </div>
+            <div class="bar-value">{{ p.count }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Validations -->
+      <div class="chart-card full-width">
+        <h3>✅ Résultats des validations médicales</h3>
+        <div class="empty-chart" *ngIf="!stats.validations?.total">
+          Aucune validation enregistrée
+        </div>
+        <ng-container *ngIf="stats.validations?.total > 0">
+          <div class="validation-total">
+            <span class="total-num">{{ stats.validations.total }}</span>
+            <span class="total-label">validations au total</span>
+          </div>
+          <div class="validation-bars">
+            <div class="val-item">
+              <div class="val-header">
+                <span class="val-label">✅ Confirmés par le médecin</span>
+                <span class="val-count">{{ stats.validations.confirmes }}</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill green"
+                     [style.width.%]="getPercent(stats.validations.confirmes, stats.validations.total)">
+                </div>
+              </div>
+              <div class="val-pct">{{ getPercent(stats.validations.confirmes, stats.validations.total) }}%</div>
+            </div>
+            <div class="val-item">
+              <div class="val-header">
+                <span class="val-label">✏️ Corrigés par le médecin</span>
+                <span class="val-count">{{ stats.validations.corriges }}</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill orange"
+                     [style.width.%]="getPercent(stats.validations.corriges, stats.validations.total)">
+                </div>
+              </div>
+              <div class="val-pct">{{ getPercent(stats.validations.corriges, stats.validations.total) }}%</div>
+            </div>
+            <div class="val-item">
+              <div class="val-header">
+                <span class="val-label">❌ Rejetés par le médecin</span>
+                <span class="val-count">{{ stats.validations.rejetes }}</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill red"
+                     [style.width.%]="getPercent(stats.validations.rejetes, stats.validations.total)">
+                </div>
+              </div>
+              <div class="val-pct">{{ getPercent(stats.validations.rejetes, stats.validations.total) }}%</div>
+            </div>
+          </div>
+        </ng-container>
+      </div>
+
+    </div>
+  </ng-container>
+</div>

@@ -31,6 +31,7 @@ class User(Base):
 
     patients  = relationship("Patient",  back_populates="doctor")
     examens   = relationship("Examen",   back_populates="doctor")
+    logs      = relationship("ActivityLog", back_populates="user")
 
 # ══════════════════════════════════════════════════════════════════════════════
 # TABLE PATIENTS
@@ -116,6 +117,21 @@ class Validation(Base):
     validated_at     = Column(DateTime, default=datetime.utcnow)
 
     examen = relationship("Examen", back_populates="validation")
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TABLE ACTIVITY LOGS
+# ══════════════════════════════════════════════════════════════════════════════
+class ActivityLog(Base):
+    __tablename__ = "activity_logs"
+
+    id         = Column(Integer, primary_key=True, index=True)
+    user_id    = Column(Integer, ForeignKey("users.id"), nullable=False)
+    action     = Column(String(100), nullable=False)  # login, create_patient, analyze, validate...
+    details    = Column(Text)                          # JSON details
+    ip_address = Column(String(50))
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User", back_populates="logs")
 
 # ══════════════════════════════════════════════════════════════════════════════
 # CONNEXION

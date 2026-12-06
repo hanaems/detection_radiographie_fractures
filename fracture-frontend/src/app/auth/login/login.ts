@@ -30,9 +30,12 @@ export class LoginComponent {
 
     this.authService.login(this.email, this.password).subscribe({
       next: (response) => {
-        console.log('Login success:', response);
-        // Rediriger vers le dashboard Angular
-        this.router.navigate(['/dashboard']);
+        const role = response.user.role || 'doctor';
+        if (role === 'admin') {
+          this.router.navigate(['/admin/dashboard']);
+        } else {
+          this.router.navigate(['/dashboard']);
+        }
       },
       error: (err) => {
         this.loading = false;

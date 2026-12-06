@@ -1,0 +1,53 @@
+<app-admin-sidebar></app-admin-sidebar>
+
+<div class="main-content">
+  <div class="page-header">
+    <h1>Journal d'activité</h1>
+    <p>{{ logs.length }} action(s) enregistrée(s)</p>
+  </div>
+
+  <div class="search-bar">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+    <input type="text" placeholder="Filtrer par action..."
+           [(ngModel)]="search" (input)="applySearch()">
+  </div>
+
+  <div class="loading-state" *ngIf="loading">
+    <div class="spinner"></div><p>Chargement...</p>
+  </div>
+
+  <div class="empty-state" *ngIf="!loading && filtered.length === 0">
+    <div style="font-size:48px;margin-bottom:14px;">📋</div>
+    <h3>Aucune activité trouvée</h3>
+  </div>
+
+  <div class="logs-table" *ngIf="!loading && filtered.length > 0">
+    <table>
+      <thead>
+        <tr>
+          <th>Action</th>
+          <th>Utilisateur</th>
+          <th>Détails</th>
+          <th>Date & Heure</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let log of filtered">
+          <td>
+            <span [class]="'action-badge badge-' + getInfo(log.action).color">
+              {{ getInfo(log.action).icon }} {{ getInfo(log.action).label }}
+            </span>
+          </td>
+          <td class="text-muted">ID {{ log.user_id }}</td>
+          <td class="details-cell">
+            <ng-container *ngIf="log.details?.email">{{ log.details.email }}</ng-container>
+            <ng-container *ngIf="!log.details?.email">—</ng-container>
+          </td>
+          <td class="text-muted">{{ formatDate(log.created_at) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

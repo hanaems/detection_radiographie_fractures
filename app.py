@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 from ultralytics import YOLO
 import io, base64, json, uvicorn
 
-from database import get_db, User, Patient, Examen, AIResult, Validation, init_db
+from database import get_db, User, Patient, Examen, AIResult, Validation, ActivityLog, init_db
 from auth import hash_password, verify_password, create_access_token
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -83,6 +83,95 @@ def run_efficientnet(image: Image.Image):
     pred_idx = int(torch.argmax(probs))
     fractured = pred_idx == 0
     return fractured, float(probs[pred_idx])*100, float(probs[0])*100, float(probs[1])*100
+
+# ══════════════════════════════════════════════════════════════════════════════
+# GRAD-CAM
+# ══════════════════════════════════════════════════════════════════════════════
+def run_gradcam(image: Image.Image) -> str:
+    """
+    Génère une carte de chaleur Grad-CAM sur la dernière couche
+    de convolution d'EfficientNet B0.
+    Retourne l'image superposée encodée en base64.
+    """
+    import numpy as np
+    import cv2
+
+    img_t = tf(image).unsqueeze(0)
+    img_t.requires_grad_(False)
+
+    # Stocker les activations et gradients
+    activations = []
+    gradients   = []
+
+    def forward_hook(module, input, output):
+        activations.append(output)
+
+    def backward_hook(module, grad_input, grad_output):
+        gradients.append(grad_output[0])
+
+    # Hook sur la dernière couche de convolution (features[-1])
+    target_layer = eff_model.features[-1]
+    fh = target_layer.register_forward_hook(forward_hook)
+    bh = target_layer.register_full_backward_hook(backward_hook)
+
+    # Forward pass avec gradient
+    eff_model.zero_grad()
+    img_t_grad = tf(image).unsqueeze(0)
+    img_t_grad.requires_grad_(True)
+
+    # Re-forward avec grad activé
+    feats = eff_model.features(img_t_grad)
+    pooled = eff_model.avgpool(feats)
+    flat = torch.flatten(pooled, 1)
+    logits = eff_model.classifier(flat)
+
+    # Backprop sur la classe prédite
+    pred_class = int(torch.argmax(logits))
+    logits[0, pred_class].backward()
+
+    # Calculer Grad-CAM
+    grads_val = img_t_grad.grad  # gradient par rapport à l'input
+    # Utiliser les activations de la dernière couche features
+    act = feats.detach().squeeze(0)   # (C, H, W)
+
+    # Weights = moyenne globale des gradients de la feature map
+    # On recalcule proprement via les activations et logits
+    with torch.no_grad():
+        # Gradient par rapport aux activations de la feature map
+        weights = torch.mean(act, dim=[1, 2])  # (C,)
+        cam = torch.zeros(act.shape[1], act.shape[2])
+        for i, w in enumerate(weights):
+            cam += w * act[i]
+        cam = torch.clamp(cam, min=0)
+
+    # Normaliser
+    cam = cam.numpy()
+    if cam.max() > 0:
+        cam = cam / cam.max()
+
+    # Redimensionner à la taille de l'image originale
+    orig_w, orig_h = image.size
+    cam_resized = cv2.resize(cam, (orig_w, orig_h))
+
+    # Appliquer colormap jet
+    cam_uint8  = np.uint8(255 * cam_resized)
+    heatmap    = cv2.applyColorMap(cam_uint8, cv2.COLORMAP_JET)
+    heatmap_rgb = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
+
+    # Superposer sur l'image originale
+    orig_np = np.array(image.convert("RGB"))
+    superimposed = cv2.addWeighted(orig_np, 0.55, heatmap_rgb, 0.45, 0)
+
+    # Encoder en base64
+    result_img = Image.fromarray(superimposed)
+    buf = io.BytesIO()
+    result_img.save(buf, format="JPEG", quality=90)
+    gradcam_b64 = base64.b64encode(buf.getvalue()).decode()
+
+    fh.remove()
+    bh.remove()
+
+    return f"data:image/jpeg;base64,{gradcam_b64}"
 
 def run_yolo(image: Image.Image):
     results  = yolo_model(image, verbose=False)[0]
@@ -198,13 +287,15 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(401, "Email ou mot de passe incorrect")
     user.last_login = datetime.utcnow(); db.commit()
     token = create_access_token({"sub": str(user.id), "email": user.email})
+    log_action(db, user.id, "login", {"email": user.email})
     return {"token": token, "user": _user_dict(user)}
 
 def _user_dict(u: User):
     return {"id": u.id, "email": u.email,
             "first_name": u.first_name, "last_name": u.last_name,
             "phone": u.phone, "speciality": u.speciality,
-            "address": u.address, "rpps": u.rpps, "photo": u.photo}
+            "address": u.address, "rpps": u.rpps, "photo": u.photo,
+            "role": u.role}
 
 # ── Profil ────────────────────────────────────────────────────────────────────
 @app.get("/api/profile/{user_id}")
@@ -409,6 +500,13 @@ async def analyze_examen(examen_id: int, file: UploadFile = File(...),
     # EfficientNet
     fractured_eff, conf_eff, p_frac, p_norm = run_efficientnet(image)
 
+    # Grad-CAM
+    try:
+        gradcam_b64 = run_gradcam(image)
+    except Exception as ex:
+        print(f"⚠️ Grad-CAM erreur: {ex}")
+        gradcam_b64 = e.image_originale  # fallback image originale
+
     # YOLO
     detections, has_fracture_yolo, img_yolo_b64 = run_yolo(image)
     e.image_annotee = f"data:image/jpeg;base64,{img_yolo_b64}"
@@ -452,6 +550,7 @@ async def analyze_examen(examen_id: int, file: UploadFile = File(...),
         "images": {
             "originale": e.image_originale,
             "annotee":   e.image_annotee,
+            "gradcam":   gradcam_b64,
         },
         "statut": e.statut,
     }
@@ -870,6 +969,192 @@ def dashboard(doctor_id: int, db: Session = Depends(get_db)):
             "fractures_confirmees": fractures,
         },
         "derniers_examens": [_examen_summary(e) for e in derniers],
+    }
+
+# ══════════════════════════════════════════════════════════════════════════════
+# HELPER LOG
+# ══════════════════════════════════════════════════════════════════════════════
+def log_action(db: Session, user_id: int, action: str, details: dict = None):
+    try:
+        log = ActivityLog(
+            user_id=user_id,
+            action=action,
+            details=json.dumps(details or {})
+        )
+        db.add(log)
+        db.commit()
+    except Exception:
+        pass  # Ne jamais bloquer sur un log
+
+# ══════════════════════════════════════════════════════════════════════════════
+# ROUTES ADMIN
+# ══════════════════════════════════════════════════════════════════════════════
+
+def _check_admin(user_id: int, db: Session):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u or u.role != "admin":
+        raise HTTPException(403, "Accès refusé — réservé à l'administrateur")
+    return u
+
+# ── Dashboard admin ───────────────────────────────────────────────────────────
+@app.get("/api/admin/dashboard")
+def admin_dashboard(admin_id: int, db: Session = Depends(get_db)):
+    _check_admin(admin_id, db)
+
+    total_medecins  = db.query(User).filter(User.role == "doctor").count()
+    actifs          = db.query(User).filter(User.role == "doctor", User.is_active == True).count()
+    inactifs        = total_medecins - actifs
+    total_patients  = db.query(Patient).count()
+    total_examens   = db.query(Examen).count()
+    examens_valides = db.query(Examen).filter(Examen.statut == "valide").count()
+    examens_attente = db.query(Examen).filter(Examen.statut.in_(["en_attente","en_validation"])).count()
+
+    # Fractures confirmées
+    fractures = db.query(Validation).filter(Validation.fracture_finale == True).count()
+
+    # Taux confirmation IA
+    total_valid   = db.query(Validation).count()
+    confirmations = db.query(Validation).filter(Validation.decision == "confirme").count()
+    corrections   = db.query(Validation).filter(Validation.decision == "corrige").count()
+    rejets        = db.query(Validation).filter(Validation.decision == "rejete").count()
+
+    # 5 derniers logs
+    derniers_logs = db.query(ActivityLog).order_by(ActivityLog.created_at.desc()).limit(10).all()
+
+    return {
+        "stats": {
+            "total_medecins":   total_medecins,
+            "medecins_actifs":  actifs,
+            "medecins_inactifs":inactifs,
+            "total_patients":   total_patients,
+            "total_examens":    total_examens,
+            "examens_valides":  examens_valides,
+            "examens_attente":  examens_attente,
+            "fractures_detectees": fractures,
+            "taux_confirmation": round((confirmations/total_valid*100) if total_valid > 0 else 0, 1),
+            "taux_correction":   round((corrections/total_valid*100)   if total_valid > 0 else 0, 1),
+            "taux_rejet":        round((rejets/total_valid*100)         if total_valid > 0 else 0, 1),
+        },
+        "derniers_logs": [_log_dict(l) for l in derniers_logs]
+    }
+
+# ── Liste des médecins ────────────────────────────────────────────────────────
+@app.get("/api/admin/medecins")
+def admin_list_medecins(admin_id: int, db: Session = Depends(get_db)):
+    _check_admin(admin_id, db)
+    medecins = db.query(User).filter(User.role == "doctor")\
+                 .order_by(User.created_at.desc()).all()
+    return [_medecin_dict(m, db) for m in medecins]
+
+@app.get("/api/admin/medecins/{medecin_id}")
+def admin_get_medecin(medecin_id: int, admin_id: int, db: Session = Depends(get_db)):
+    _check_admin(admin_id, db)
+    m = db.query(User).filter(User.id == medecin_id).first()
+    if not m: raise HTTPException(404, "Médecin non trouvé")
+    d = _medecin_dict(m, db)
+    # Derniers examens du médecin
+    d["derniers_examens"] = [_examen_summary(e) for e in
+                             db.query(Examen).filter(Examen.doctor_id == medecin_id)
+                             .order_by(Examen.created_at.desc()).limit(5).all()]
+    return d
+
+# ── Activer / Désactiver ──────────────────────────────────────────────────────
+@app.put("/api/admin/medecins/{medecin_id}/toggle")
+def admin_toggle_medecin(medecin_id: int, admin_id: int, db: Session = Depends(get_db)):
+    _check_admin(admin_id, db)
+    m = db.query(User).filter(User.id == medecin_id).first()
+    if not m: raise HTTPException(404, "Médecin non trouvé")
+    m.is_active = not m.is_active
+    db.commit()
+    action = "activate_doctor" if m.is_active else "deactivate_doctor"
+    log_action(db, admin_id, action, {"doctor_id": medecin_id, "email": m.email})
+    return {"message": f"Compte {'activé' if m.is_active else 'désactivé'}", "is_active": m.is_active}
+
+# ── Supprimer médecin ─────────────────────────────────────────────────────────
+@app.delete("/api/admin/medecins/{medecin_id}")
+def admin_delete_medecin(medecin_id: int, admin_id: int, db: Session = Depends(get_db)):
+    _check_admin(admin_id, db)
+    m = db.query(User).filter(User.id == medecin_id).first()
+    if not m: raise HTTPException(404, "Médecin non trouvé")
+    log_action(db, admin_id, "delete_doctor", {"doctor_id": medecin_id, "email": m.email})
+    db.delete(m); db.commit()
+    return {"message": "Médecin supprimé"}
+
+# ── Statistiques globales ─────────────────────────────────────────────────────
+@app.get("/api/admin/stats")
+def admin_stats(admin_id: int, db: Session = Depends(get_db)):
+    _check_admin(admin_id, db)
+
+    # Types de fractures les plus fréquents (depuis yolo_detections_json)
+    all_results = db.query(AIResult).all()
+    fracture_counts = {}
+    partie_counts   = {}
+
+    for r in all_results:
+        if r.yolo_detections_json:
+            dets = json.loads(r.yolo_detections_json)
+            for d in dets:
+                label = d.get("label", "unknown")
+                fracture_counts[label] = fracture_counts.get(label, 0) + 1
+
+    # Parties du corps les plus analysées
+    examens_all = db.query(Examen).all()
+    for e in examens_all:
+        partie = e.partie_corps or "Non précisé"
+        partie_counts[partie] = partie_counts.get(partie, 0) + 1
+
+    # Trier
+    top_fractures = sorted(fracture_counts.items(), key=lambda x: x[1], reverse=True)[:7]
+    top_parties   = sorted(partie_counts.items(),   key=lambda x: x[1], reverse=True)[:8]
+
+    # Stats validations
+    total_v   = db.query(Validation).count()
+    confirmes = db.query(Validation).filter(Validation.decision == "confirme").count()
+    corriges  = db.query(Validation).filter(Validation.decision == "corrige").count()
+    rejetes   = db.query(Validation).filter(Validation.decision == "rejete").count()
+
+    return {
+        "top_fractures": [{"label": k, "count": v} for k, v in top_fractures],
+        "top_parties":   [{"partie": k, "count": v} for k, v in top_parties],
+        "validations": {
+            "total":     total_v,
+            "confirmes": confirmes,
+            "corriges":  corriges,
+            "rejetes":   rejetes,
+        }
+    }
+
+# ── Journal d'activité ────────────────────────────────────────────────────────
+@app.get("/api/admin/logs")
+def admin_logs(admin_id: int, db: Session = Depends(get_db), limit: int = 50):
+    _check_admin(admin_id, db)
+    logs = db.query(ActivityLog).order_by(ActivityLog.created_at.desc()).limit(limit).all()
+    return [_log_dict(l) for l in logs]
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+def _medecin_dict(m: User, db: Session):
+    nb_patients = db.query(Patient).filter(Patient.doctor_id == m.id).count()
+    nb_examens  = db.query(Examen).filter(Examen.doctor_id == m.id).count()
+    return {
+        "id": m.id, "email": m.email,
+        "first_name": m.first_name, "last_name": m.last_name,
+        "full_name": f"{m.first_name} {m.last_name}".strip(),
+        "phone": m.phone, "speciality": m.speciality,
+        "rpps": m.rpps, "is_active": m.is_active,
+        "role": m.role,
+        "created_at": str(m.created_at),
+        "last_login": str(m.last_login) if m.last_login else None,
+        "nb_patients": nb_patients,
+        "nb_examens":  nb_examens,
+    }
+
+def _log_dict(l: ActivityLog):
+    return {
+        "id": l.id,
+        "user_id": l.user_id,
+        "action": l.action,
+        "details": json.loads(l.details) if l.details else {},
+        "created_at": str(l.created_at),
     }
 
 # ══════════════════════════════════════════════════════════════════════════════

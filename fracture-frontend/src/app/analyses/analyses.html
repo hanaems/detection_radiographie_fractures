@@ -178,6 +178,19 @@
         </div>
       </div>
 
+      <!-- Grad-CAM -->
+      <div class="result-card">
+        <div class="result-card-title">🔥 EfficientNet + Grad-CAM</div>
+        <div class="img-box">
+          <img [src]="imageGradcam" alt="Grad-CAM">
+        </div>
+        <div style="margin-top:10px;padding:8px 12px;background:rgba(239,68,68,.08);
+                    border:1px solid rgba(239,68,68,.2);border-radius:8px;
+                    font-size:12px;color:#94a3b8;">
+          🔴 Rouge = zones où EfficientNet a focalisé pour détecter la fracture
+        </div>
+      </div>
+
       <!-- Image annotée YOLO -->
       <div class="result-card">
         <div class="result-card-title">🎯 Localisation YOLO</div>
