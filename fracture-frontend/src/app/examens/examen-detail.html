@@ -47,13 +47,18 @@
     </div>
 
     <!-- Images -->
-    <div class="images-grid" *ngIf="examen.image_originale || examen.image_annotee">
+    <div class="images-grid" *ngIf="examen.image_originale || examen.image_annotee || examen.image_gradcam">
       <div class="img-card" *ngIf="examen.image_originale">
         <div class="img-title">📸 Image originale</div>
         <div class="img-box"><img [src]="examen.image_originale" alt="Originale"></div>
       </div>
+      <div class="img-card" *ngIf="examen.image_gradcam">
+        <div class="img-title">🔥 EfficientNet + Grad-CAM</div>
+        <div class="img-box"><img [src]="examen.image_gradcam" alt="Grad-CAM"></div>
+        <div class="img-note">🔴 Rouge = zones où l'IA a focalisé son attention</div>
+      </div>
       <div class="img-card" *ngIf="examen.image_annotee">
-        <div class="img-title">🎯 Image annotée (YOLO)</div>
+        <div class="img-title">🎯 Localisation YOLO</div>
         <div class="img-box"><img [src]="examen.image_annotee" alt="Annotée"></div>
       </div>
     </div>

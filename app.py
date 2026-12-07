@@ -472,6 +472,7 @@ def _examen_dict(e: Examen):
     d = _examen_summary(e)
     d["image_originale"] = e.image_originale
     d["image_annotee"]   = e.image_annotee
+    d["image_gradcam"]   = e.image_gradcam
     if e.ai_result:
         d["ai_result"] = _ai_dict(e.ai_result)
     if e.validation:
@@ -509,7 +510,8 @@ async def analyze_examen(examen_id: int, file: UploadFile = File(...),
 
     # YOLO
     detections, has_fracture_yolo, img_yolo_b64 = run_yolo(image)
-    e.image_annotee = f"data:image/jpeg;base64,{img_yolo_b64}"
+    e.image_annotee  = f"data:image/jpeg;base64,{img_yolo_b64}"
+    e.image_gradcam  = gradcam_b64
 
     # Accord
     accord = fractured_eff == has_fracture_yolo
@@ -551,8 +553,7 @@ async def analyze_examen(examen_id: int, file: UploadFile = File(...),
             "originale": e.image_originale,
             "annotee":   e.image_annotee,
             "gradcam":   gradcam_b64,
-        },
-        "statut": e.statut,
+        },        "statut": e.statut,
     }
 
 def _ai_dict(ai: AIResult):
@@ -785,34 +786,36 @@ def generate_rapport(examen_id: int, db: Session = Depends(get_db)):
             ]))
             story += [obs_tbl, Spacer(1, 0.3*cm)]
 
-        # ── Images (optionnel, peut causer des erreurs) ────────────────────────
+        # ── Images ────────────────────────────────────────────────────────────
         try:
-            if e.image_originale or e.image_annotee:
+            images_to_show = [
+                ("Image originale",          e.image_originale),
+                ("EfficientNet + Grad-CAM",  e.image_gradcam),
+                ("Image annotée (YOLO)",     e.image_annotee),
+            ]
+            available = [(lbl, b64) for lbl, b64 in images_to_show if b64]
+            if available:
                 story.append(Paragraph("IMAGES RADIOLOGIQUES", S_H2))
-                img_cells = []
-                for label, b64str in [("Image originale", e.image_originale),
-                                       ("Image annotée (YOLO)", e.image_annotee)]:
-                    if b64str:
-                        raw = b64str.split(",")[1] if "," in b64str else b64str
+                # Afficher par paires
+                for i in range(0, len(available), 2):
+                    pair = pair_imgs = available[i:i+2]
+                    col_w = [8.5*cm, 8.5*cm] if len(pair) == 2 else [17*cm]
+                    lbl_row = []
+                    img_row = []
+                    for label, b64str in pair:
+                        raw      = b64str.split(",")[1] if "," in b64str else b64str
                         img_data = b64mod.b64decode(raw)
                         img_buf  = io.BytesIO(img_data)
-                        rl_img   = RLImage(img_buf, width=7.5*cm, height=7.5*cm,
+                        w_img    = 7.5*cm if len(pair) == 2 else 12*cm
+                        rl_img   = RLImage(img_buf, width=w_img, height=w_img,
                                            kind="proportional")
-                        img_cells.append([Paragraph(label, S_CENTER), rl_img])
-                    else:
-                        img_cells.append([Paragraph(label, S_CENTER),
-                                           Paragraph("—", S_CENTER)])
-                
-                if len(img_cells) == 2:
-                    img_tbl = Table([[img_cells[0][1], img_cells[1][1]]],
-                                    colWidths=[8.5*cm, 8.5*cm])
-                    lbl_tbl = Table([[Paragraph("Image originale", S_CENTER),
-                                      Paragraph("Image annotée (YOLO)", S_CENTER)]],
-                                    colWidths=[8.5*cm, 8.5*cm])
-                    story += [lbl_tbl, img_tbl, Spacer(1, 0.4*cm)]
+                        lbl_row.append(Paragraph(label, S_CENTER))
+                        img_row.append(rl_img)
+                    story.append(Table([lbl_row], colWidths=col_w))
+                    story.append(Table([img_row], colWidths=col_w))
+                    story.append(Spacer(1, 0.3*cm))
         except Exception as img_err:
             print(f"Erreur images PDF: {img_err}")
-            # Continue sans images
 
         # ── Pied de page ───────────────────────────────────────────────────────
         story.append(HRFlowable(width="100%", thickness=0.5,

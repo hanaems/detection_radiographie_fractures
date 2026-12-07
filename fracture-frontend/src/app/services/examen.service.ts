@@ -12,6 +12,7 @@ export interface Examen {
   statut?: string;
   image_originale?: string;
   image_annotee?: string;
+  image_gradcam?: string;
   ai_result?: AIResult;
   validation?: Validation;
   has_ai_result?: boolean;

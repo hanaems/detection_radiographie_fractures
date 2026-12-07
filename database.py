@@ -70,6 +70,7 @@ class Examen(Base):
     image_path       = Column(Text)       # chemin fichier
     image_originale  = Column(Text)       # base64
     image_annotee    = Column(Text)       # base64 avec bounding boxes YOLO
+    image_gradcam    = Column(Text)       # base64 carte de chaleur Grad-CAM
     created_at       = Column(DateTime, default=datetime.utcnow)
 
     patient    = relationship("Patient",    back_populates="examens")
