@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 
@@ -9,4 +9,11 @@ import { RouterModule } from '@angular/router';
   templateUrl: './sidebar.html',
   styleUrls: ['./sidebar.scss']
 })
-export class SidebarComponent {}
+export class SidebarComponent implements OnInit {
+  patientCount = 0;
+
+  ngOnInit() {
+    // Récupérer le nombre de patients depuis le localStorage ou API
+    this.patientCount = 0;
+  }
+}

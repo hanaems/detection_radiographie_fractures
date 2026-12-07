@@ -92,4 +92,12 @@ export class ExamenService {
   deleteExamen(id: number): Observable<any> {
     return this.http.delete(`${this.api}/examens/${id}`);
   }
+
+  correctPrediction(examenId: number, correction: 'fractured' | 'normal'): Observable<any> {
+    return this.http.post(`${this.api}/examens/${examenId}/correct-prediction?correction=${correction}`, {});
+  }
+
+  getCorrectionStats(): Observable<any> {
+    return this.http.get(`${this.api}/corrections/stats`);
+  }
 }
