@@ -81,7 +81,8 @@ def run_efficientnet(image: Image.Image):
         out   = eff_model(img_t)
         probs = torch.nn.functional.softmax(out, dim=1).squeeze()
     pred_idx = int(torch.argmax(probs))
-    fractured = pred_idx == 0
+    # CORRECTION IMPORTANTE : Classe 0 = Normal, Classe 1 = Fracture
+    fractured = pred_idx == 1  # ← CORRIGÉ : était == 0, maintenant == 1
     return fractured, float(probs[pred_idx])*100, float(probs[0])*100, float(probs[1])*100
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -97,56 +98,72 @@ def run_gradcam(image: Image.Image) -> str:
     import cv2
 
     img_t = tf(image).unsqueeze(0)
-    img_t.requires_grad_(False)
+    img_t.requires_grad_(True)
 
     # Stocker les activations et gradients
     activations = []
     gradients   = []
 
     def forward_hook(module, input, output):
-        activations.append(output)
+        activations.append(output.detach())
 
     def backward_hook(module, grad_input, grad_output):
-        gradients.append(grad_output[0])
+        gradients.append(grad_output[0].detach())
 
     # Hook sur la dernière couche de convolution (features[-1])
     target_layer = eff_model.features[-1]
     fh = target_layer.register_forward_hook(forward_hook)
     bh = target_layer.register_full_backward_hook(backward_hook)
 
-    # Forward pass avec gradient
+    # Forward pass
     eff_model.zero_grad()
-    img_t_grad = tf(image).unsqueeze(0)
-    img_t_grad.requires_grad_(True)
-
-    # Re-forward avec grad activé
-    feats = eff_model.features(img_t_grad)
-    pooled = eff_model.avgpool(feats)
-    flat = torch.flatten(pooled, 1)
-    logits = eff_model.classifier(flat)
-
+    logits = eff_model(img_t)
+    
     # Backprop sur la classe prédite
     pred_class = int(torch.argmax(logits))
     logits[0, pred_class].backward()
 
+    # Récupérer activations et gradients
+    act = activations[0].squeeze(0)   # (C, H, W)
+    grad = gradients[0].squeeze(0)    # (C, H, W)
+    
+    # Calculer les poids : moyenne globale des gradients par canal
+    weights = torch.mean(grad, dim=[1, 2])  # (C,)
+    
     # Calculer Grad-CAM
-    grads_val = img_t_grad.grad  # gradient par rapport à l'input
-    # Utiliser les activations de la dernière couche features
-    act = feats.detach().squeeze(0)   # (C, H, W)
-
-    # Weights = moyenne globale des gradients de la feature map
-    # On recalcule proprement via les activations et logits
-    with torch.no_grad():
-        # Gradient par rapport aux activations de la feature map
-        weights = torch.mean(act, dim=[1, 2])  # (C,)
-        cam = torch.zeros(act.shape[1], act.shape[2])
-        for i, w in enumerate(weights):
-            cam += w * act[i]
-        cam = torch.clamp(cam, min=0)
+    cam = torch.zeros(act.shape[1], act.shape[2])
+    for i, w in enumerate(weights):
+        cam += w * act[i]
+    cam = torch.clamp(cam, min=0)
 
     # Normaliser
     cam = cam.numpy()
     if cam.max() > 0:
+        cam = cam / cam.max()
+
+    # Redimensionner à la taille de l'image originale
+    orig_w, orig_h = image.size
+    cam_resized = cv2.resize(cam, (orig_w, orig_h))
+
+    # Appliquer colormap jet
+    cam_uint8  = np.uint8(255 * cam_resized)
+    heatmap    = cv2.applyColorMap(cam_uint8, cv2.COLORMAP_JET)
+    heatmap_rgb = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
+
+    # Superposer sur l'image originale
+    orig_np = np.array(image.convert("RGB"))
+    superimposed = cv2.addWeighted(orig_np, 0.55, heatmap_rgb, 0.45, 0)
+
+    # Encoder en base64
+    result_img = Image.fromarray(superimposed)
+    buf = io.BytesIO()
+    result_img.save(buf, format="JPEG", quality=90)
+    gradcam_b64 = base64.b64encode(buf.getvalue()).decode()
+
+    fh.remove()
+    bh.remove()
+
+    return f"data:image/jpeg;base64,{gradcam_b64}"
         cam = cam / cam.max()
 
     # Redimensionner à la taille de l'image originale
