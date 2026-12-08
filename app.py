@@ -81,8 +81,8 @@ def run_efficientnet(image: Image.Image):
         out   = eff_model(img_t)
         probs = torch.nn.functional.softmax(out, dim=1).squeeze()
     pred_idx = int(torch.argmax(probs))
-    # CORRECTION IMPORTANTE : Classe 0 = Normal, Classe 1 = Fracture
-    fractured = pred_idx == 1  # ← CORRIGÉ : était == 0, maintenant == 1
+    # Classe 0 = Fracture, Classe 1 = Normal (logique originale)
+    fractured = pred_idx == 0
     return fractured, float(probs[pred_idx])*100, float(probs[0])*100, float(probs[1])*100
 
 # ══════════════════════════════════════════════════════════════════════════════
