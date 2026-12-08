@@ -164,20 +164,6 @@ def run_gradcam(image: Image.Image) -> str:
     bh.remove()
 
     return f"data:image/jpeg;base64,{gradcam_b64}"
-        cam = cam / cam.max()
-
-    # Redimensionner à la taille de l'image originale
-    orig_w, orig_h = image.size
-    cam_resized = cv2.resize(cam, (orig_w, orig_h))
-
-    # Appliquer colormap jet
-    cam_uint8  = np.uint8(255 * cam_resized)
-    heatmap    = cv2.applyColorMap(cam_uint8, cv2.COLORMAP_JET)
-    heatmap_rgb = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
-
-    # Superposer sur l'image originale
-    orig_np = np.array(image.convert("RGB"))
-    superimposed = cv2.addWeighted(orig_np, 0.55, heatmap_rgb, 0.45, 0)
 
     # Encoder en base64
     result_img = Image.fromarray(superimposed)
