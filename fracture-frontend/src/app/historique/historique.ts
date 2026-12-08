@@ -19,6 +19,9 @@ export class HistoriqueComponent implements OnInit {
   search = '';
   filterStatut = '';
   
+  // Sélection multiple pour suppression en masse
+  selectedIds = new Set<number>();
+  
   // Pour la modal de modification
   showEditModal = false;
   editingExamen: Examen | null = null;
@@ -97,22 +100,75 @@ export class HistoriqueComponent implements OnInit {
     this.closeEditModal();
   }
 
+  // ── Sélection multiple ──────────────────────────────────────────────────
+  toggleSelection(id: number) {
+    if (this.selectedIds.has(id)) {
+      this.selectedIds.delete(id);
+    } else {
+      this.selectedIds.add(id);
+    }
+    this.cdr.markForCheck();
+  }
+
+  toggleSelectAll() {
+    if (this.selectedIds.size === this.filtered.length) {
+      this.selectedIds.clear();
+    } else {
+      this.filtered.forEach(e => { if (e.id) this.selectedIds.add(e.id); });
+    }
+    this.cdr.markForCheck();
+  }
+
+  isSelected(id: number): boolean {
+    return this.selectedIds.has(id);
+  }
+
+  get allSelected(): boolean {
+    return this.filtered.length > 0 && this.selectedIds.size === this.filtered.length;
+  }
+
   // ── Supprimer un examen ─────────────────────────────────────────────────
   deleteExamen(examen: Examen) {
     if (!examen.id) return;
-    
-    const confirmMsg = `Êtes-vous sûr de vouloir supprimer l'examen de ${examen.patient_name} (${examen.partie_corps}) ?`;
-    if (!confirm(confirmMsg)) return;
+    if (!confirm(`Supprimer l'examen de ${examen.patient_name} ?`)) return;
     
     this.examenService.deleteExamen(examen.id).subscribe({
       next: () => {
-        alert('Examen supprimé avec succès');
         this.loadExamens();
+        this.cdr.markForCheck();
       },
       error: (err) => {
         console.error('Erreur suppression:', err);
-        alert('Erreur lors de la suppression de l\'examen');
+        alert('Erreur lors de la suppression');
       }
+    });
+  }
+
+  // ── Supprimer la sélection ──────────────────────────────────────────────
+  deleteSelected() {
+    if (this.selectedIds.size === 0) return;
+    if (!confirm(`Supprimer ${this.selectedIds.size} examen(s) ?`)) return;
+
+    const ids = Array.from(this.selectedIds);
+    let completed = 0;
+    
+    ids.forEach(id => {
+      this.examenService.deleteExamen(id).subscribe({
+        next: () => {
+          completed++;
+          if (completed === ids.length) {
+            this.selectedIds.clear();
+            this.loadExamens();
+          }
+        },
+        error: () => {
+          completed++;
+          if (completed === ids.length) {
+            this.selectedIds.clear();
+            this.loadExamens();
+          }
+        }
+      });
     });
   }
 

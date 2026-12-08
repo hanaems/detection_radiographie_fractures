@@ -26,6 +26,9 @@
       <option value="valide">Validé</option>
       <option value="rejete">Rejeté</option>
     </select>
+    <button class="btn-danger" *ngIf="selectedIds.size > 0" (click)="deleteSelected()">
+      🗑️ Supprimer ({{ selectedIds.size }})
+    </button>
   </div>
 
   <!-- Loading -->
@@ -50,6 +53,10 @@
     <table>
       <thead>
         <tr>
+          <th style="width: 40px;">
+            <input type="checkbox" [checked]="allSelected" (change)="toggleSelectAll()" 
+                   style="cursor: pointer; width: 18px; height: 18px;">
+          </th>
           <th>Patient</th>
           <th>Partie du corps</th>
           <th>Date</th>
@@ -60,19 +67,24 @@
         </tr>
       </thead>
       <tbody>
-        <tr *ngFor="let e of filtered" class="clickable-row" (click)="viewExamen(e.id!)">
-          <td>
+        <tr *ngFor="let e of filtered" [class.selected-row]="isSelected(e.id!)">
+          <td (click)="$event.stopPropagation()">
+            <input type="checkbox" [checked]="isSelected(e.id!)" 
+                   (change)="toggleSelection(e.id!)"
+                   style="cursor: pointer; width: 18px; height: 18px;">
+          </td>
+          <td class="clickable-row" (click)="viewExamen(e.id!)">
             <div class="patient-cell">
               <div class="mini-avatar">{{ (e.patient_name || '?')[0] }}</div>
               <span>{{ e.patient_name || '—' }}</span>
             </div>
           </td>
-          <td>
+          <td class="clickable-row" (click)="viewExamen(e.id!)">
             <span class="partie">{{ e.partie_corps || '—' }}</span>
             <span class="urgent-tag" *ngIf="e.urgent">🔴</span>
           </td>
-          <td class="date-cell">{{ formatDate(e.date_examen) }}</td>
-          <td>
+          <td class="date-cell clickable-row" (click)="viewExamen(e.id!)">{{ formatDate(e.date_examen) }}</td>
+          <td class="clickable-row" (click)="viewExamen(e.id!)">
             <ng-container *ngIf="e.has_ai_result && e.ai_result">
               <span [class]="e.ai_result.eff_prediction === 'Fracture' ? 'result-fracture' : 'result-normal'">
                 {{ e.ai_result.eff_prediction }}
@@ -81,7 +93,7 @@
             </ng-container>
             <span *ngIf="!e.has_ai_result" class="no-data">—</span>
           </td>
-          <td>
+          <td class="clickable-row" (click)="viewExamen(e.id!)">
             <ng-container *ngIf="e.has_validation && e.validation">
               <span [class]="'decision-' + e.validation.decision">
                 {{ e.validation.decision === 'confirme' ? '✅ Confirmé' :
@@ -90,7 +102,9 @@
             </ng-container>
             <span *ngIf="!e.has_validation" class="no-data">En attente</span>
           </td>
-          <td><span [class]="badgeClass(e.statut)">{{ statusLabels[e.statut || ''] || e.statut }}</span></td>
+          <td class="clickable-row" (click)="viewExamen(e.id!)">
+            <span [class]="badgeClass(e.statut)">{{ statusLabels[e.statut || ''] || e.statut }}</span>
+          </td>
           <td>
             <div class="actions-cell" (click)="$event.stopPropagation()">
               <button class="btn-icon" (click)="openEditModal(e)" title="Modifier">

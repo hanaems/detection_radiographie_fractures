@@ -51,6 +51,28 @@
   }
 }
 
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ef4444;
+  color: white;
+  border: none;
+  padding: 11px 20px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3);
+  transition: all 0.2s;
+  
+  &:hover {
+    background: #dc2626;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+  }
+}
+
 /* ── Filters Bar ──────────────────────────────────────────────────────── */
 .filters-bar {
   display: flex;
@@ -189,6 +211,11 @@ tbody tr {
     cursor: pointer;
   }
   
+  &.selected-row {
+    background: rgba(99, 102, 241, 0.08);
+    border-left: 3px solid var(--primary);
+  }
+  
   &:last-child {
     border-bottom: none;
   }
@@ -198,6 +225,10 @@ td {
   padding: 14px 16px;
   font-size: 14px;
   color: var(--text-secondary);
+  
+  &.clickable-row {
+    cursor: pointer;
+  }
   vertical-align: middle;
 }
 
