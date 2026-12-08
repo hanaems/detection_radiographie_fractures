@@ -198,9 +198,9 @@ def run_yolo(image: Image.Image):
     buf = io.BytesIO()
     img_draw.save(buf, format="JPEG", quality=90)
     img_b64      = base64.b64encode(buf.getvalue()).decode()
-    # Toute détection YOLO = anomalie osseuse (en accord avec EfficientNet fracture)
-    has_fracture = len(detections) > 0
-    return detections, has_fracture, img_b64
+    # YOLO localise les zones anatomiques (pas les fractures directement)
+    has_detections = len(detections) > 0
+    return detections, has_detections, img_b64
 
 # ══════════════════════════════════════════════════════════════════════════════
 # SCHÉMAS PYDANTIC
@@ -512,12 +512,15 @@ async def analyze_examen(examen_id: int, file: UploadFile = File(...),
         gradcam_b64 = e.image_originale  # fallback image originale
 
     # YOLO
-    detections, has_fracture_yolo, img_yolo_b64 = run_yolo(image)
+    detections, has_yolo_detections, img_yolo_b64 = run_yolo(image)
     e.image_annotee  = f"data:image/jpeg;base64,{img_yolo_b64}"
     e.image_gradcam  = gradcam_b64
 
-    # Accord
-    accord = fractured_eff == has_fracture_yolo
+    # Accord simplifié : EfficientNet et YOLO travaillent ensemble
+    # - Si fracture + zones détectées = Accord
+    # - Si normal + aucune zone = Accord
+    # - Sinon = Perturbation
+    accord = (fractured_eff and has_yolo_detections) or (not fractured_eff and not has_yolo_detections)
 
     # Supprimer ancien résultat si re-analyse
     if e.ai_result:
@@ -530,7 +533,7 @@ async def analyze_examen(examen_id: int, file: UploadFile = File(...),
         eff_prob_fracture=round(p_frac, 1),
         eff_prob_normal=round(p_norm, 1),
         yolo_nb_detections=len(detections),
-        yolo_has_fracture=has_fracture_yolo,
+        yolo_has_fracture=has_yolo_detections,
         yolo_detections_json=json.dumps(detections),
         accord=accord,
     )
