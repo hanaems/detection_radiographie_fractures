@@ -267,12 +267,6 @@
           <span>YOLO — Zones</span>
           <strong>{{ aiResult.yolo.nb_detections }} détection(s)</strong>
         </div>
-        <div class="recap-row">
-          <span>Accord</span>
-          <strong [class.green]="aiResult.agreement" [class.orange]="!aiResult.agreement">
-            {{ aiResult.agreement ? 'Oui' : 'Perturbation' }}
-          </strong>
-        </div>
         <img [src]="imageAnnotee" class="recap-img" alt="Annotée">
       </div>
 
