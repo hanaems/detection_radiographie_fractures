@@ -1,10 +1,11 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { RouterModule, Router } from '@angular/router';
 import { SidebarComponent } from '../shared/sidebar/sidebar';
 import { PatientService, Patient } from '../services/patient.service';
 import { ExamenService } from '../services/examen.service';
+import { ChatService } from '../services/chat.service';
 
 type Step = 'form' | 'analyzing' | 'results' | 'validation' | 'done';
 
@@ -57,6 +58,8 @@ export class AnalysesComponent implements OnInit {
   constructor(
     private patientService: PatientService,
     private examenService: ExamenService,
+    private chatService: ChatService,
+    private router: Router,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -225,5 +228,31 @@ export class AnalysesComponent implements OnInit {
     if (!dob) return '';
     const diff = Date.now() - new Date(dob).getTime();
     return Math.floor(diff / (1000*60*60*24*365.25)) + ' ans';
+  }
+
+  // ── Chat avec Assistant IA ───────────────────────────────────────────────
+  chatWithAssistant() {
+    if (!this.examenId) {
+      alert('Aucun examen disponible');
+      return;
+    }
+
+    const userId = parseInt(localStorage.getItem('userId') || '0');
+    
+    this.chatService.analyzeWithContext(userId, {
+      examen_id: this.examenId,
+      question: 'Peux-tu analyser cette radiographie et me donner ton interprétation médicale en détail ?'
+    }).subscribe({
+      next: (response) => {
+        // Rediriger vers l'assistant avec la conversation créée
+        this.router.navigate(['/assistant-ia'], { 
+          queryParams: { conversationId: response.conversation_id }
+        });
+      },
+      error: (err) => {
+        console.error('Erreur chat:', err);
+        alert('Erreur lors de la création de la conversation avec l\'assistant IA');
+      }
+    });
   }
 }

@@ -12,6 +12,7 @@ export const routes: Routes = [
   { path: 'analyses',      loadComponent: () => import('./analyses/analyses').then(m => m.AnalysesComponent) },
   { path: 'historique',    loadComponent: () => import('./historique/historique').then(m => m.HistoriqueComponent) },
   { path: 'examens/:id',   loadComponent: () => import('./examens/examen-detail').then(m => m.ExamenDetailComponent) },
+  { path: 'assistant-ia',  loadComponent: () => import('./assistant-ia/assistant-ia').then(m => m.AssistantIaComponent) },
 
   // ── Espace Admin ──────────────────────────────────────────────────────────
   {

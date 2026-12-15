@@ -30,6 +30,21 @@
   cursor: pointer; font-size: 14px; font-weight: 600;
   &:hover { background: rgba(255,255,255,.1); color: white; }
 }
+.btn-assistant {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+  color: white; border: none; padding: 11px 22px;
+  border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600;
+  transition: all .2s;
+  &:hover:not(:disabled) { 
+    transform: translateY(-1px); 
+    box-shadow: 0 4px 16px rgba(139,92,246,.4); 
+  }
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
 .btn-pdf {
   display: inline-flex; align-items: center; gap: 8px;
   background: linear-gradient(135deg, #10b981, #059669);

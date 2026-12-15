@@ -1,0 +1,137 @@
+<div class="assistant-container">
+  <!-- SIDEBAR - Liste conversations -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h2>🤖 Assistant IA</h2>
+      <button class="btn-new" (click)="newConversation()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        Nouvelle conversation
+      </button>
+    </div>
+
+    <div class="conversations-list">
+      <div *ngIf="loading && conversations.length === 0" class="loading">
+        Chargement...
+      </div>
+
+      <div *ngIf="!loading && conversations.length === 0" class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <p>Aucune conversation</p>
+        <small>Démarrez une nouvelle conversation</small>
+      </div>
+
+      <div
+        *ngFor="let conv of conversations"
+        class="conversation-item"
+        [class.active]="currentConversation?.id === conv.id"
+        (click)="selectConversation(conv)"
+      >
+        <div class="conv-info">
+          <span class="conv-title">{{ conv.title }}</span>
+          <span class="conv-date">{{ formatDate(conv.updated_at) }}</span>
+        </div>
+        <button class="btn-delete" (click)="deleteConversation(conv, $event)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAT - Zone de messages -->
+  <div class="chat-area">
+    <div *ngIf="!currentConversation && messages.length === 0" class="welcome">
+      <div class="welcome-content">
+        <div class="welcome-icon">🩺</div>
+        <h1>Assistant Médical IA</h1>
+        <p>Posez vos questions médicales, analysez des radiographies ou discutez de cas cliniques.</p>
+        
+        <div class="suggestions">
+          <button class="suggestion" (click)="messageText = 'Quels sont les types de fractures les plus fréquents ?'; sendMessage()">
+            Quels sont les types de fractures les plus fréquents ?
+          </button>
+          <button class="suggestion" (click)="messageText = 'Comment identifier une fracture sur une radiographie ?'; sendMessage()">
+            Comment identifier une fracture sur une radiographie ?
+          </button>
+          <button class="suggestion" (click)="messageText = 'Quelles sont les complications possibles d\'une fracture ?'; sendMessage()">
+            Quelles complications possibles ?
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div *ngIf="currentConversation || messages.length > 0" class="messages" #messagesContainer>
+      <div *ngFor="let msg of messages" class="message" [class.user]="msg.role === 'user'" [class.assistant]="msg.role === 'assistant'">
+        <div class="message-avatar">
+          <span *ngIf="msg.role === 'user'">👨‍⚕️</span>
+          <span *ngIf="msg.role === 'assistant'">🤖</span>
+        </div>
+        
+        <div class="message-content">
+          <div *ngIf="msg.images && msg.images.length > 0" class="message-images">
+            <img *ngFor="let img of msg.images" [src]="img" alt="Image" />
+          </div>
+          
+          <div class="message-text" [class.loading]="msg.content === '...'">
+            <span *ngIf="msg.content === '...'">Génération de la réponse...</span>
+            <span *ngIf="msg.content !== '...'" [innerHTML]="msg.content | nl2br"></span>
+          </div>
+          
+          <div class="message-time">{{ formatDate(msg.created_at) }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input zone -->
+    <div class="input-area">
+      <div *ngIf="selectedImages.length > 0" class="selected-images">
+        <div *ngFor="let img of selectedImages; let i = index" class="image-preview">
+          <img [src]="img" alt="Preview" />
+          <button class="btn-remove-img" (click)="removeImage(i)">×</button>
+        </div>
+      </div>
+
+      <div class="input-controls">
+        <button class="btn-attach" (click)="triggerFileInput()" [disabled]="sending">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+          </svg>
+        </button>
+
+        <textarea
+          [(ngModel)]="messageText"
+          placeholder="Posez votre question médicale..."
+          (keydown)="onEnter($event)"
+          [disabled]="sending"
+          rows="1"
+        ></textarea>
+
+        <button class="btn-send" (click)="sendMessage()" [disabled]="sending || (!messageText.trim() && selectedImages.length === 0)">
+          <svg *ngIf="!sending" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+          <svg *ngIf="sending" class="spinner" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+          </svg>
+        </button>
+      </div>
+
+      <input
+        type="file"
+        #fileInput
+        (change)="onFileSelected($event)"
+        accept="image/*"
+        multiple
+        style="display: none"
+      />
+    </div>
+  </div>
+</div>

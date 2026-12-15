@@ -238,6 +238,15 @@
 
     <div class="action-bar">
       <button class="btn-secondary" (click)="reset()">← Nouvelle analyse</button>
+      <button class="btn-assistant" (click)="chatWithAssistant()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          <circle cx="9" cy="10" r="1"></circle>
+          <circle cx="12" cy="10" r="1"></circle>
+          <circle cx="15" cy="10" r="1"></circle>
+        </svg>
+        Discuter avec l'assistant IA
+      </button>
       <button class="btn-primary" (click)="goToValidation()">Valider le résultat →</button>
     </div>
   </ng-container>

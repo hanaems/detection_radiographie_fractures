@@ -150,3 +150,37 @@ def get_db():
         yield db
     finally:
         db.close()
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TABLE CONVERSATIONS (Chat LLM)
+# ══════════════════════════════════════════════════════════════════════════════
+class Conversation(Base):
+    __tablename__ = "conversations"
+
+    id          = Column(Integer, primary_key=True, index=True)
+    user_id     = Column(Integer, ForeignKey("users.id"), nullable=False)
+    patient_id  = Column(Integer, ForeignKey("patients.id"), nullable=True)  # Optionnel
+    examen_id   = Column(Integer, ForeignKey("examens.id"), nullable=True)   # Optionnel (si contexte analyse)
+    title       = Column(String(200), default="Nouvelle conversation")
+    created_at  = Column(DateTime, default=datetime.utcnow)
+    updated_at  = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user     = relationship("User", backref="conversations")
+    patient  = relationship("Patient", backref="conversations")
+    examen   = relationship("Examen", backref="conversations")
+    messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan", order_by="Message.created_at")
+
+# ══════════════════════════════════════════════════════════════════════════════
+# TABLE MESSAGES (Messages du chat)
+# ══════════════════════════════════════════════════════════════════════════════
+class Message(Base):
+    __tablename__ = "messages"
+
+    id               = Column(Integer, primary_key=True, index=True)
+    conversation_id  = Column(Integer, ForeignKey("conversations.id"), nullable=False)
+    role             = Column(String(20), nullable=False)  # "user" | "assistant" | "system"
+    content          = Column(Text, nullable=False)
+    images_json      = Column(Text)  # JSON array des images base64 envoyées
+    created_at       = Column(DateTime, default=datetime.utcnow)
+
+    conversation = relationship("Conversation", back_populates="messages")
