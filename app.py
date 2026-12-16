@@ -91,20 +91,78 @@ def run_efficientnet(image: Image.Image):
 def is_xray_image(image: Image.Image) -> bool:
     """Vérifie si l'image ressemble à une radiographie osseuse."""
     import numpy as np
-    img_array = np.array(image.convert("L"))  # Grayscale
+    img_array = np.array(image.convert("L"))
     mean_brightness = img_array.mean()
     std_brightness  = img_array.std()
-    # Une radio est généralement en niveaux de gris avec fort contraste
-    # et une luminosité moyenne entre 30 et 220
     is_grayscale_like = std_brightness > 20
     is_medical_range  = 20 < mean_brightness < 230
-    # Vérifier que l'image n'est pas trop colorée
     img_rgb = np.array(image.convert("RGB"))
     r, g, b = img_rgb[:,:,0], img_rgb[:,:,1], img_rgb[:,:,2]
     color_diff = (abs(r.astype(int) - g.astype(int)).mean() +
                   abs(g.astype(int) - b.astype(int)).mean())
-    is_not_colorful = color_diff < 25  # Radio = peu de couleurs
+    is_not_colorful = color_diff < 25
     return is_grayscale_like and is_medical_range and is_not_colorful
+
+def run_gradcam(image: Image.Image) -> str:
+    """Génère une carte de chaleur Grad-CAM sur la dernière couche de convolution d'EfficientNet B0."""
+    import numpy as np
+    import cv2
+
+    activations = []
+    gradients   = []
+
+    def forward_hook(module, input, output):
+        activations.append(output)
+
+    def backward_hook(module, grad_input, grad_output):
+        gradients.append(grad_output[0])
+
+    target_layer = eff_model.features[-1]
+    fh = target_layer.register_forward_hook(forward_hook)
+    bh = target_layer.register_full_backward_hook(backward_hook)
+
+    eff_model.zero_grad()
+    img_t_grad = tf(image).unsqueeze(0)
+    img_t_grad.requires_grad_(True)
+
+    feats  = eff_model.features(img_t_grad)
+    pooled = eff_model.avgpool(feats)
+    flat   = torch.flatten(pooled, 1)
+    logits = eff_model.classifier(flat)
+
+    pred_class = int(torch.argmax(logits))
+    logits[0, pred_class].backward()
+
+    act = feats.detach().squeeze(0)
+    with torch.no_grad():
+        weights = torch.mean(act, dim=[1, 2])
+        cam = torch.zeros(act.shape[1], act.shape[2])
+        for i, w in enumerate(weights):
+            cam += w * act[i]
+        cam = torch.clamp(cam, min=0)
+
+    cam = cam.numpy()
+    if cam.max() > 0:
+        cam = cam / cam.max()
+
+    orig_w, orig_h = image.size
+    cam_resized = cv2.resize(cam, (orig_w, orig_h))
+    cam_uint8   = np.uint8(255 * cam_resized)
+    heatmap     = cv2.applyColorMap(cam_uint8, cv2.COLORMAP_JET)
+    heatmap_rgb = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
+
+    orig_np      = np.array(image.convert("RGB"))
+    superimposed = cv2.addWeighted(orig_np, 0.55, heatmap_rgb, 0.45, 0)
+
+    result_img = Image.fromarray(superimposed)
+    buf = io.BytesIO()
+    result_img.save(buf, format="JPEG", quality=90)
+    gradcam_b64 = base64.b64encode(buf.getvalue()).decode()
+
+    fh.remove()
+    bh.remove()
+
+    return f"data:image/jpeg;base64,{gradcam_b64}"
     """
     Génère une carte de chaleur Grad-CAM sur la dernière couche
     de convolution d'EfficientNet B0.
