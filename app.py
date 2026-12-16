@@ -88,7 +88,23 @@ def run_efficientnet(image: Image.Image):
 # ══════════════════════════════════════════════════════════════════════════════
 # GRAD-CAM
 # ══════════════════════════════════════════════════════════════════════════════
-def run_gradcam(image: Image.Image) -> str:
+def is_xray_image(image: Image.Image) -> bool:
+    """Vérifie si l'image ressemble à une radiographie osseuse."""
+    import numpy as np
+    img_array = np.array(image.convert("L"))  # Grayscale
+    mean_brightness = img_array.mean()
+    std_brightness  = img_array.std()
+    # Une radio est généralement en niveaux de gris avec fort contraste
+    # et une luminosité moyenne entre 30 et 220
+    is_grayscale_like = std_brightness > 20
+    is_medical_range  = 20 < mean_brightness < 230
+    # Vérifier que l'image n'est pas trop colorée
+    img_rgb = np.array(image.convert("RGB"))
+    r, g, b = img_rgb[:,:,0], img_rgb[:,:,1], img_rgb[:,:,2]
+    color_diff = (abs(r.astype(int) - g.astype(int)).mean() +
+                  abs(g.astype(int) - b.astype(int)).mean())
+    is_not_colorful = color_diff < 25  # Radio = peu de couleurs
+    return is_grayscale_like and is_medical_range and is_not_colorful
     """
     Génère une carte de chaleur Grad-CAM sur la dernière couche
     de convolution d'EfficientNet B0.
@@ -500,6 +516,12 @@ async def analyze_examen(examen_id: int, file: UploadFile = File(...),
     e.image_originale = f"data:image/jpeg;base64,{img_orig_b64}"
     e.statut          = "en_analyse"
     db.commit()
+
+    # ── Vérification : est-ce bien une radiographie ? ─────────────────────
+    if not is_xray_image(image):
+        e.statut = "en_attente"
+        db.commit()
+        raise HTTPException(400, "Image non valide : veuillez importer une radiographie osseuse (image en niveaux de gris). Les photos en couleur ne sont pas acceptées.")
 
     # EfficientNet
     fractured_eff, conf_eff, p_frac, p_norm = run_efficientnet(image)

@@ -45,7 +45,14 @@ export class HistoriqueComponent implements OnInit {
 
   ngOnInit() { this.loadExamens(); }
 
-  viewExamen(id: number) { this.router.navigate(['/examens', id]); }
+  viewExamen(examen: any) {
+    // Si l'examen n'est pas encore validé → retourner à la page validation
+    if (examen.statut === 'en_validation' || examen.statut === 'analyse_terminee') {
+      this.router.navigate(['/analyses'], { queryParams: { examen_id: examen.id } });
+    } else {
+      this.router.navigate(['/examens', examen.id]);
+    }
+  }
 
   loadExamens() {
     this.loading = true;

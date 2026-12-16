@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { timeout } from 'rxjs/operators';
 
 export interface Conversation {
   id: number;
@@ -75,7 +76,7 @@ export class ChatService {
     return this.http.post<SendMessageResponse>(
       `${this.apiUrl}/conversations/${conversationId}/messages`,
       data
-    );
+    ).pipe(timeout(60000));
   }
 
   // ── CHAT POST-ANALYSE ────────────────────────────────────────────────────
@@ -85,5 +86,13 @@ export class ChatService {
       `${this.apiUrl}/analyze-context?user_id=${userId}`,
       data
     );
+  }
+
+  uploadPDF(userId: number, formData: FormData, question?: string): Observable<any> {
+    const q = question || 'Résume ce document et donne les informations médicales importantes.';
+    return this.http.post(
+      `${this.apiUrl}/upload-pdf?user_id=${userId}&question=${encodeURIComponent(q)}`,
+      formData
+    ).pipe(timeout(60000));
   }
 }

@@ -1,7 +1,7 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { SidebarComponent } from '../shared/sidebar/sidebar';
 import { PatientService, Patient } from '../services/patient.service';
 import { ExamenService } from '../services/examen.service';
@@ -60,10 +60,69 @@ export class AnalysesComponent implements OnInit {
     private examenService: ExamenService,
     private chatService: ChatService,
     private router: Router,
+    private route: ActivatedRoute,
     private cdr: ChangeDetectorRef
   ) {}
 
-  ngOnInit() { this.loadPatients(); }
+  ngOnInit() {
+    this.loadPatients();
+    // Reprendre un examen depuis l'historique
+    this.route.queryParams.subscribe(params => {
+      if (params['examen_id']) {
+        this.loadExamenForValidation(parseInt(params['examen_id']));
+      }
+    });
+  }
+
+  loadExamenForValidation(examenId: number) {
+    this.examenService.getExamen(examenId).subscribe({
+      next: (examen: any) => {
+        this.examenId        = examen.id;
+        this.imageOriginale  = examen.image_originale || '';
+        this.imageAnnotee    = examen.image_annotee   || '';
+        this.imageGradcam    = examen.image_gradcam   || '';
+        this.partieCorps     = examen.partie_corps    || '';
+        this.aiResult        = {
+          efficientnet: {
+            prediction:    examen.ai_result?.eff_prediction    || '',
+            confidence:    examen.ai_result?.eff_confidence    || 0,
+            prob_fracture: examen.ai_result?.eff_prob_fracture || 0,
+            prob_normal:   examen.ai_result?.eff_prob_normal   || 0,
+          },
+          yolo: {
+            nb_detections: examen.ai_result?.yolo_nb_detections || 0,
+            has_fracture:  examen.ai_result?.yolo_has_fracture  || false,
+            zones:         examen.ai_result?.yolo_detections    || [],
+          },
+          images: {
+            originale: examen.image_originale || '',
+            annotee:   examen.image_annotee   || '',
+            gradcam:   examen.image_gradcam   || '',
+          },
+          agreement: examen.ai_result?.accord ?? true,
+        };
+        // Préremplir la validation
+        this.fractureFinaleBool = examen.ai_result?.eff_prediction === 'Fracture';
+        if (examen.ai_result?.yolo_detections?.length > 0) {
+          this.typeCorrection         = examen.ai_result.yolo_detections[0].label;
+          this.localisationCorrection = examen.partie_corps || '';
+        }
+        // Récupérer infos patient
+        if (examen.patient_id) {
+          this.patientService.getPatient(examen.patient_id).subscribe({
+            next: (p: any) => {
+              this.selectedPatient   = p;
+              this.selectedPatientId = p.id;
+              this.cdr.markForCheck();
+            }
+          });
+        }
+        this.step = 'results';
+        this.cdr.markForCheck();
+      },
+      error: () => { this.router.navigate(['/historique']); }
+    });
+  }
 
   // ── Chargement patients ──────────────────────────────────────────────────
   loadPatients() {
@@ -134,7 +193,11 @@ export class AnalysesComponent implements OnInit {
             this.step = 'results';
             this.cdr.markForCheck();
           },
-          error: () => { this.step = 'form'; this.cdr.markForCheck(); }
+          error: () => {
+            this.step = 'form';
+            alert('❌ Image non valide : veuillez importer une radiographie osseuse (image en niveaux de gris).');
+            this.cdr.markForCheck();
+          }
         });
       },
       error: () => { this.step = 'form'; this.cdr.markForCheck(); }

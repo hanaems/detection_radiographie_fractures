@@ -1,14 +1,14 @@
 import { Component, OnInit, ViewChild, ElementRef, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { ChatService, Conversation, Message } from '../services/chat.service';
 import { Nl2brPipe } from './nl2br.pipe';
 
 @Component({
   selector: 'app-assistant-ia',
   standalone: true,
-  imports: [CommonModule, FormsModule, Nl2brPipe],
+  imports: [CommonModule, FormsModule, RouterModule, Nl2brPipe],
   templateUrl: './assistant-ia.html',
   styleUrls: ['./assistant-ia.scss']
 })
@@ -37,8 +37,11 @@ export class AssistantIaComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    // Récupérer l'ID utilisateur depuis localStorage
     this.userId = parseInt(localStorage.getItem('userId') || '0');
+    if (!this.userId) {
+      window.location.href = '/auth/login';
+      return;
+    }
     this.loadConversations();
     
     // Vérifier si une conversation est passée en paramètre
@@ -156,6 +159,8 @@ export class AssistantIaComponent implements OnInit {
         next: (conv) => {
           this.currentConversation = conv;
           this.conversations.unshift(conv);
+          this.messages = [];
+          this.cdr.detectChanges();
           this.sendMessageToConversation();
         },
         error: (err) => {
@@ -171,11 +176,9 @@ export class AssistantIaComponent implements OnInit {
 
   private sendMessageToConversation() {
     if (!this.currentConversation) return;
-    if (this.sending) return; // Éviter les doubles envois
     
     console.log('🚀 Début envoi message...');
     
-    // Activer le flag sending
     this.sending = true;
     
     const data = {
@@ -265,6 +268,43 @@ export class AssistantIaComponent implements OnInit {
         alert('Erreur lors de l\'envoi du message: ' + (err.error?.detail || err.message));
       }
     });
+  }
+
+  // ── PDF ──────────────────────────────────────────────────────────────────
+
+  uploadPDF(event: Event) {
+    const input = event.target as HTMLInputElement;
+    if (!input.files || !input.files[0]) return;
+    const file = input.files[0];
+    if (!file.name.endsWith('.pdf')) { alert('Seuls les fichiers PDF sont acceptés'); return; }
+
+    this.sending = true;
+    this.cdr.detectChanges();
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    this.chatService.uploadPDF(this.userId, formData).subscribe({
+      next: (res: any) => {
+        // Ouvrir la conversation créée
+        this.chatService.getConversation(res.conversation_id).subscribe({
+          next: (conv: any) => {
+            this.currentConversation = conv;
+            this.messages = conv.messages || [];
+            this.conversations.unshift({ ...conv, message_count: 2 });
+            this.sending = false;
+            this.cdr.detectChanges();
+            setTimeout(() => this.scrollToBottom(), 100);
+          }
+        });
+      },
+      error: (err: any) => {
+        this.sending = false;
+        alert('Erreur : ' + (err.error?.detail || 'Impossible de lire le PDF'));
+        this.cdr.detectChanges();
+      }
+    });
+    input.value = '';
   }
 
   // ── IMAGES ───────────────────────────────────────────────────────────────

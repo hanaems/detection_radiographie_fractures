@@ -1,7 +1,7 @@
 """
 Routes API Chat LLM
 """
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, HTTPException, Depends, Query, File, UploadFile
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Optional, List
@@ -9,7 +9,7 @@ from datetime import datetime
 import json
 
 from database import get_db, Conversation, Message
-import gemini_service
+from gemini_service import gemini_service
 
 router = APIRouter(prefix="/api/chat", tags=["Chat LLM"])
 
@@ -123,8 +123,7 @@ def send_message_to_conversation(
     # Créer session chat avec historique
     try:
         print("🤖 Appel Gemini...")
-        chat = gemini_service.create_chat_session(history)
-        response_text = gemini_service.send_message(chat, data.content, data.images)
+        response_text = gemini_service.send_message_simple(data.content, history)
         print(f"✅ Réponse Gemini reçue ({len(response_text)} caractères)")
     except Exception as e:
         # Supprimer le message utilisateur si erreur
@@ -249,6 +248,91 @@ def chat_analyze_context(data: ChatAnalyzeRequest, user_id: int = Query(...), db
         "conversation_id": conv.id,
         "analysis": response_text,
         "examen_id": examen.id
+    }
+
+# ══════════════════════════════════════════════════════════════════════════════
+# UPLOAD PDF ET ANALYSE
+# ══════════════════════════════════════════════════════════════════════════════
+@router.post("/upload-pdf")
+async def upload_and_analyze_pdf(
+    file: UploadFile = File(...),
+    user_id: int = Query(...),
+    question: str = Query(default="Résume ce document et donne les informations médicales importantes."),
+    db: Session = Depends(get_db)
+):
+    """Upload un PDF, extrait le texte et l'analyse avec Gemini."""
+    import pdfplumber
+    import io as _io
+
+    # Vérifier que c'est bien un PDF
+    if not file.filename.endswith('.pdf'):
+        raise HTTPException(400, "Seuls les fichiers PDF sont acceptés")
+
+    contents = await file.read()
+
+    # Extraire le texte du PDF
+    try:
+        pdf_text = ""
+        with pdfplumber.open(_io.BytesIO(contents)) as pdf:
+            for page in pdf.pages:
+                text = page.extract_text()
+                if text:
+                    pdf_text += text + "\n"
+    except Exception as e:
+        raise HTTPException(400, f"Impossible de lire le PDF : {str(e)}")
+
+    if not pdf_text.strip():
+        raise HTTPException(400, "Le PDF ne contient pas de texte extractible (PDF scanné non supporté)")
+
+    # Limiter le texte à 3000 caractères pour Gemini
+    pdf_text_limited = pdf_text[:3000]
+    if len(pdf_text) > 3000:
+        pdf_text_limited += "\n[... document tronqué ...]"
+
+    # Construire le prompt
+    prompt = f"""Voici le contenu d'un document PDF médical :
+
+---
+{pdf_text_limited}
+---
+
+Question : {question}"""
+
+    # Appeler Gemini
+    try:
+        response_text = gemini_service.send_message_simple(prompt)
+    except Exception as e:
+        raise HTTPException(500, f"Erreur Gemini : {str(e)}")
+
+    # Créer une conversation avec ce contexte
+    conv = Conversation(
+        user_id=user_id,
+        title=f"PDF : {file.filename[:40]}"
+    )
+    db.add(conv); db.commit(); db.refresh(conv)
+
+    # Sauvegarder le message utilisateur (nom du fichier)
+    user_msg = Message(
+        conversation_id=conv.id,
+        role="user",
+        content=f"[PDF uploadé : {file.filename}]\n{question}"
+    )
+    db.add(user_msg)
+
+    # Sauvegarder la réponse
+    assistant_msg = Message(
+        conversation_id=conv.id,
+        role="assistant",
+        content=response_text
+    )
+    db.add(assistant_msg)
+    db.commit()
+
+    return {
+        "conversation_id": conv.id,
+        "filename": file.filename,
+        "pages_text_length": len(pdf_text),
+        "analysis": response_text
     }
 
 # ══════════════════════════════════════════════════════════════════════════════

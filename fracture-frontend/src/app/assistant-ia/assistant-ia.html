@@ -2,6 +2,15 @@
   <!-- SIDEBAR - Liste conversations -->
   <div class="sidebar">
     <div class="sidebar-header">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+        <a routerLink="/analyses" style="display:flex;align-items:center;gap:6px;color:#818cf8;font-size:13px;text-decoration:none;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          Retour
+        </a>
+      </div>
       <h2>🤖 Assistant IA</h2>
       <button class="btn-new" (click)="newConversation()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -99,11 +108,22 @@
       </div>
 
       <div class="input-controls">
-        <button class="btn-attach" (click)="triggerFileInput()" [disabled]="sending">
+        <button class="btn-attach" (click)="triggerFileInput()" [disabled]="sending" title="Joindre une image">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
           </svg>
         </button>
+
+        <!-- Bouton upload PDF -->
+        <label class="btn-attach" [class.disabled]="sending" title="Analyser un PDF" style="cursor:pointer;margin-right:4px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <input type="file" accept=".pdf" style="display:none" (change)="uploadPDF($event)" [disabled]="sending">
+        </label>
 
         <textarea
           [(ngModel)]="messageText"

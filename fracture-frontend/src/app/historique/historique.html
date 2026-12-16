@@ -73,18 +73,18 @@
                    (change)="toggleSelection(e.id!)"
                    style="cursor: pointer; width: 18px; height: 18px;">
           </td>
-          <td class="clickable-row" (click)="viewExamen(e.id!)">
+          <td class="clickable-row" (click)="viewExamen(e)">
             <div class="patient-cell">
               <div class="mini-avatar">{{ (e.patient_name || '?')[0] }}</div>
               <span>{{ e.patient_name || '—' }}</span>
             </div>
           </td>
-          <td class="clickable-row" (click)="viewExamen(e.id!)">
+          <td class="clickable-row" (click)="viewExamen(e)">
             <span class="partie">{{ e.partie_corps || '—' }}</span>
             <span class="urgent-tag" *ngIf="e.urgent">🔴</span>
           </td>
-          <td class="date-cell clickable-row" (click)="viewExamen(e.id!)">{{ formatDate(e.date_examen) }}</td>
-          <td class="clickable-row" (click)="viewExamen(e.id!)">
+          <td class="date-cell clickable-row" (click)="viewExamen(e)">{{ formatDate(e.date_examen) }}</td>
+          <td class="clickable-row" (click)="viewExamen(e)">
             <ng-container *ngIf="e.has_ai_result && e.ai_result">
               <span [class]="e.ai_result.eff_prediction === 'Fracture' ? 'result-fracture' : 'result-normal'">
                 {{ e.ai_result.eff_prediction }}
@@ -93,7 +93,7 @@
             </ng-container>
             <span *ngIf="!e.has_ai_result" class="no-data">—</span>
           </td>
-          <td class="clickable-row" (click)="viewExamen(e.id!)">
+          <td class="clickable-row" (click)="viewExamen(e)">
             <ng-container *ngIf="e.has_validation && e.validation">
               <span [class]="'decision-' + e.validation.decision">
                 {{ e.validation.decision === 'confirme' ? '✅ Confirmé' :
@@ -102,7 +102,7 @@
             </ng-container>
             <span *ngIf="!e.has_validation" class="no-data">En attente</span>
           </td>
-          <td class="clickable-row" (click)="viewExamen(e.id!)">
+          <td class="clickable-row" (click)="viewExamen(e)">
             <span [class]="badgeClass(e.statut)">{{ statusLabels[e.statut || ''] || e.statut }}</span>
           </td>
           <td>
