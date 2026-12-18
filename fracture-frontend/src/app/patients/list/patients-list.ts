@@ -2,13 +2,15 @@ import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
+import { CustomTranslatePipe } from '../../pipes/translate.pipe';
 import { SidebarComponent } from '../../shared/sidebar/sidebar';
+import { TopbarComponent } from '../../shared/topbar/topbar';
 import { PatientService, Patient } from '../../services/patient.service';
 
 @Component({
   selector: 'app-patients-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, SidebarComponent],
+  imports: [CommonModule, FormsModule, RouterModule, CustomTranslatePipe, SidebarComponent, TopbarComponent],
   templateUrl: './patients-list.html',
   styleUrls: ['./patients-list.scss']
 })

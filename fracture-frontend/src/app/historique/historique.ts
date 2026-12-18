@@ -2,13 +2,15 @@ import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
+import { CustomTranslatePipe } from '../pipes/translate.pipe';
 import { SidebarComponent } from '../shared/sidebar/sidebar';
+import { TopbarComponent } from '../shared/topbar/topbar';
 import { ExamenService, Examen } from '../services/examen.service';
 
 @Component({
   selector: 'app-historique',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, SidebarComponent],
+  imports: [CommonModule, FormsModule, RouterModule, CustomTranslatePipe, SidebarComponent, TopbarComponent],
   templateUrl: './historique.html',
   styleUrls: ['./historique.scss']
 })

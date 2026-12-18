@@ -1,12 +1,13 @@
 <div class="dashboard-layout">
   <app-sidebar></app-sidebar>
+  <app-topbar></app-topbar>
 
   <main class="main-content">
     <!-- Header -->
     <div class="page-header">
       <div>
-        <h1>Tableau de bord</h1>
-        <p>Vue d'ensemble de l'activité et des statistiques</p>
+        <h1>{{ 'DASHBOARD.TITLE' | translate }}</h1>
+        <p>{{ 'DASHBOARD.SUBTITLE' | translate }}</p>
       </div>
     </div>
 
@@ -21,9 +22,9 @@
           </svg>
         </div>
         <div class="stat-content">
-          <div class="stat-label">Patients inscrits</div>
+          <div class="stat-label">{{ 'DASHBOARD.STATS.PATIENTS' | translate }}</div>
           <div class="stat-value">{{stats.patientsInscrits}}</div>
-          <div class="stat-change positive">+12 ce mois</div>
+          <div class="stat-change positive">{{ 'DASHBOARD.STATS.PATIENTS_CHANGE' | translate }}</div>
         </div>
       </div>
 
@@ -34,9 +35,9 @@
           </svg>
         </div>
         <div class="stat-content">
-          <div class="stat-label">Fractures traitées</div>
+          <div class="stat-label">{{ 'DASHBOARD.STATS.FRACTURES' | translate }}</div>
           <div class="stat-value">{{stats.fracturesTraitees}}</div>
-          <div class="stat-change positive">+8 cette semaine</div>
+          <div class="stat-change positive">{{ 'DASHBOARD.STATS.FRACTURES_CHANGE' | translate }}</div>
         </div>
       </div>
 
@@ -50,9 +51,9 @@
           </svg>
         </div>
         <div class="stat-content">
-          <div class="stat-label">Rendez-vous</div>
+          <div class="stat-label">{{ 'DASHBOARD.STATS.APPOINTMENTS' | translate }}</div>
           <div class="stat-value">{{stats.rendezVous}}</div>
-          <div class="stat-change neutral">Cette semaine</div>
+          <div class="stat-change neutral">{{ 'DASHBOARD.STATS.THIS_WEEK' | translate }}</div>
         </div>
       </div>
 
@@ -64,9 +65,9 @@
           </svg>
         </div>
         <div class="stat-content">
-          <div class="stat-label">Suivis en cours</div>
+          <div class="stat-label">{{ 'DASHBOARD.STATS.FOLLOWUPS' | translate }}</div>
           <div class="stat-value">{{stats.suivis}}</div>
-          <div class="stat-change neutral">En traitement</div>
+          <div class="stat-change neutral">{{ 'DASHBOARD.STATS.IN_TREATMENT' | translate }}</div>
         </div>
       </div>
     </div>
@@ -76,17 +77,17 @@
       <!-- Patients récents -->
       <div class="table-card">
         <div class="table-header">
-          <h3>Patients récents</h3>
-          <a [routerLink]="['/patients']" class="link-view-all">Voir tous →</a>
+          <h3>{{ 'DASHBOARD.RECENT_PATIENTS.TITLE' | translate }}</h3>
+          <a [routerLink]="['/patients']" class="link-view-all">{{ 'DASHBOARD.VIEW_ALL' | translate }} →</a>
         </div>
         <div class="table-content">
           <table>
             <thead>
               <tr>
-                <th>Patient</th>
-                <th>Âge</th>
-                <th>Dernière visite</th>
-                <th>Statut</th>
+                <th>{{ 'DASHBOARD.RECENT_PATIENTS.PATIENT' | translate }}</th>
+                <th>{{ 'DASHBOARD.RECENT_PATIENTS.AGE' | translate }}</th>
+                <th>{{ 'DASHBOARD.RECENT_PATIENTS.LAST_VISIT' | translate }}</th>
+                <th>{{ 'DASHBOARD.RECENT_PATIENTS.STATUS' | translate }}</th>
               </tr>
             </thead>
             <tbody>
@@ -104,17 +105,17 @@
       <!-- Rendez-vous à venir -->
       <div class="table-card">
         <div class="table-header">
-          <h3>Rendez-vous à venir</h3>
-          <a [routerLink]="['/dashboard']" class="link-view-all">Voir tous →</a>
+          <h3>{{ 'DASHBOARD.UPCOMING_APPOINTMENTS.TITLE' | translate }}</h3>
+          <a [routerLink]="['/dashboard']" class="link-view-all">{{ 'DASHBOARD.VIEW_ALL' | translate }} →</a>
         </div>
         <div class="table-content">
           <table>
             <thead>
               <tr>
-                <th>Patient</th>
-                <th>Date</th>
-                <th>Heure</th>
-                <th>Type</th>
+                <th>{{ 'DASHBOARD.UPCOMING_APPOINTMENTS.PATIENT' | translate }}</th>
+                <th>{{ 'DASHBOARD.UPCOMING_APPOINTMENTS.DATE' | translate }}</th>
+                <th>{{ 'DASHBOARD.UPCOMING_APPOINTMENTS.TIME' | translate }}</th>
+                <th>{{ 'DASHBOARD.UPCOMING_APPOINTMENTS.TYPE' | translate }}</th>
               </tr>
             </thead>
             <tbody>

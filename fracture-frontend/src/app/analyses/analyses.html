@@ -1,4 +1,5 @@
 <app-sidebar></app-sidebar>
+<app-topbar></app-topbar>
 
 <div class="main-content">
 
@@ -6,8 +7,8 @@
   <ng-container *ngIf="step === 'form'">
     <div class="page-header">
       <div>
-        <h1>Nouvelle analyse IA</h1>
-        <p>Sélectionnez un patient, importez la radiographie et lancez l'analyse</p>
+        <h1>{{ 'ANALYSES.TITLE' | translate }}</h1>
+        <p>{{ 'ANALYSES.SUBTITLE' | translate }}</p>
       </div>
     </div>
 
@@ -16,14 +17,14 @@
       <!-- Colonne gauche : infos -->
       <div class="form-card">
         <div class="card-title">
-          <span class="step-badge">1</span> Informations de l'examen
+          <span class="step-badge">1</span> {{ 'ANALYSES.STEP1' | translate }}
         </div>
 
         <!-- Choix patient -->
         <div class="form-group">
-          <label>Patient *</label>
+          <label>{{ 'ANALYSES.PATIENT' | translate }} *</label>
           <select [(ngModel)]="selectedPatientId" (change)="onPatientChange()" name="patient">
-            <option [ngValue]="null">— Sélectionner un patient —</option>
+            <option [ngValue]="null">{{ 'ANALYSES.PATIENT_SELECT' | translate }}</option>
             <option *ngFor="let p of patients" [ngValue]="p.id">
               {{ p.first_name }} {{ p.last_name }}
               <ng-container *ngIf="p.date_naissance"> · {{ getAge(p.date_naissance) }}</ng-container>
@@ -38,16 +39,16 @@
             <div class="patient-name">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</div>
             <div class="patient-meta">
               <span *ngIf="selectedPatient.date_naissance">{{ getAge(selectedPatient.date_naissance) }}</span>
-              <span *ngIf="selectedPatient.sexe">· {{ selectedPatient.sexe === 'M' ? 'Masculin' : 'Féminin' }}</span>
+              <span *ngIf="selectedPatient.sexe">· {{ selectedPatient.sexe === 'M' ? ('PATIENTS.MALE' | translate) : ('PATIENTS.FEMALE' | translate) }}</span>
             </div>
           </div>
         </div>
 
         <!-- Partie du corps -->
         <div class="form-group">
-          <label>Partie du corps</label>
+          <label>{{ 'HISTORIQUE.BODY_PART' | translate }}</label>
           <select [(ngModel)]="partieCorps" name="partie">
-            <option value="">— Sélectionner —</option>
+            <option value="">{{ 'ANALYSES.BODY_PART_SELECT' | translate }}</option>
             <option *ngFor="let p of parties" [value]="p">{{ p }}</option>
           </select>
         </div>
@@ -55,16 +56,16 @@
         <!-- Date -->
         <div class="form-row">
           <div class="form-group">
-            <label>Date de l'examen</label>
+            <label>{{ 'ANALYSES.EXAM_DATE' | translate }}</label>
             <input type="date" [(ngModel)]="dateExamen" name="date">
           </div>
           <div class="form-group urgent-group">
-            <label>Priorité</label>
+            <label>{{ 'ANALYSES.PRIORITY' | translate }}</label>
             <label class="toggle-label">
               <input type="checkbox" [(ngModel)]="urgent" name="urgent">
               <span class="toggle"></span>
               <span [class]="urgent ? 'urgent-on' : 'urgent-off'">
-                {{ urgent ? '🔴 Urgent' : '🟢 Normal' }}
+                {{ urgent ? '🔴 ' + ('ANALYSES.PRIORITY_URGENT' | translate) : '🟢 ' + ('ANALYSES.PRIORITY_NORMAL' | translate) }}
               </span>
             </label>
           </div>
@@ -74,7 +75,7 @@
       <!-- Colonne droite : upload -->
       <div class="form-card">
         <div class="card-title">
-          <span class="step-badge">2</span> Radiographie
+          <span class="step-badge">2</span> {{ 'ANALYSES.STEP2' | translate }}
         </div>
 
         <div class="upload-zone"
@@ -85,15 +86,15 @@
 
           <ng-container *ngIf="!imagePreview">
             <div class="upload-icon">🩻</div>
-            <p class="upload-title">Cliquez ou glissez la radiographie</p>
-            <p class="upload-hint">JPG · PNG · JPEG</p>
-            <button class="btn-upload" (click)="fileInput.click()">Choisir un fichier</button>
+            <p class="upload-title">{{ 'ANALYSES.UPLOAD_HINT' | translate }}</p>
+            <p class="upload-hint">{{ 'ANALYSES.UPLOAD_FORMATS' | translate }}</p>
+            <button class="btn-upload" (click)="fileInput.click()">{{ 'ANALYSES.CHOOSE_FILE' | translate }}</button>
           </ng-container>
 
           <ng-container *ngIf="imagePreview">
-            <img [src]="imagePreview" alt="Radiographie">
+            <img [src]="imagePreview" [alt]="'ANALYSES.RADIOGRAPHY' | translate">
             <div class="image-overlay">
-              <button class="btn-change" (click)="fileInput.click()">Changer l'image</button>
+              <button class="btn-change" (click)="fileInput.click()">{{ 'ANALYSES.CHANGE_IMAGE' | translate }}</button>
             </div>
           </ng-container>
         </div>
@@ -105,7 +106,7 @@
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          Lancer l'analyse IA
+          {{ 'ANALYSES.START_ANALYSIS' | translate }}
         </button>
       </div>
     </div>
@@ -117,17 +118,17 @@
       <div class="analyzing-card">
         <div class="pulse-ring"></div>
         <div class="analyzing-icon">🦴</div>
-        <h2>Analyse en cours...</h2>
-        <p>EfficientNet et YOLOv8 analysent la radiographie</p>
+        <h2>{{ 'ANALYSES.ANALYZING' | translate }}</h2>
+        <p>EfficientNet et YOLOv8 {{ 'ANALYSES.AI_ANALYZING' | translate }}</p>
         <div class="progress-steps">
           <div class="progress-step done">
-            <span class="dot"></span> Examen créé
+            <span class="dot"></span> {{ 'ANALYSES.EXAM_CREATED' | translate }}
           </div>
           <div class="progress-step active">
-            <span class="dot spinning"></span> Analyse IA en cours
+            <span class="dot spinning"></span> {{ 'ANALYSES.AI_ANALYZING' | translate }}
           </div>
           <div class="progress-step">
-            <span class="dot"></span> Résultats
+            <span class="dot"></span> {{ 'ANALYSES.RESULTS' | translate }}
           </div>
         </div>
       </div>
@@ -138,11 +139,11 @@
   <ng-container *ngIf="step === 'results' && aiResult">
     <div class="page-header">
       <div>
-        <h1>Résultats de l'analyse</h1>
-        <p>Patient : {{ selectedPatient?.first_name }} {{ selectedPatient?.last_name }} · {{ partieCorps }}</p>
+        <h1>{{ 'ANALYSES.ANALYSIS_RESULTS' | translate }}</h1>
+        <p>{{ 'ANALYSES.PATIENT' | translate }} : {{ selectedPatient?.first_name }} {{ selectedPatient?.last_name }} · {{ partieCorps }}</p>
       </div>
       <button class="btn-primary" (click)="goToValidation()">
-        Valider le résultat →
+        {{ 'ANALYSES.VALIDATE_RESULT' | translate }} →
       </button>
     </div>
 
@@ -158,11 +159,11 @@
       <div>
         <div class="banner-title">
           {{ (aiResult.efficientnet.prediction !== 'Fracture' && aiResult.yolo.nb_detections > 0) ?
-             'PERTURBATION — Image non concluante' :
-             aiResult.efficientnet.prediction === 'Fracture' ? 'FRACTURE DÉTECTÉE' : 'AUCUNE FRACTURE DÉTECTÉE' }}
+             ('ANALYSES.PERTURBATION' | translate) :
+             aiResult.efficientnet.prediction === 'Fracture' ? ('ANALYSES.FRACTURE_DETECTED' | translate) : ('ANALYSES.NO_FRACTURE' | translate) }}
         </div>
         <div class="banner-sub">
-          Confiance : {{ aiResult.efficientnet.confidence }}% ·
+          {{ 'ANALYSES.CONFIDENCE' | translate }} : {{ aiResult.efficientnet.confidence }}% ·
           {{ aiResult.yolo.nb_detections || 0 }} zone(s) localisée(s)
         </div>
       </div>
@@ -212,7 +213,7 @@
         </div>
 
         <div class="metric-block">
-          <div class="metric-label">Confiance</div>
+          <div class="metric-label">{{ 'ANALYSES.CONFIDENCE' | translate }}</div>
           <div class="metric-value">{{ aiResult.efficientnet.confidence }}%</div>
           <div class="bar-wrap">
             <div class="bar-fill" [style.width.%]="aiResult.efficientnet.confidence"
@@ -238,16 +239,44 @@
 
     <div class="action-bar">
       <button class="btn-secondary" (click)="reset()">← Nouvelle analyse</button>
-      <button class="btn-assistant" (click)="chatWithAssistant()">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          <circle cx="9" cy="10" r="1"></circle>
-          <circle cx="12" cy="10" r="1"></circle>
-          <circle cx="15" cy="10" r="1"></circle>
-        </svg>
-        Discuter avec l'assistant IA
-      </button>
-      <button class="btn-primary" (click)="goToValidation()">Valider le résultat →</button>
+      <div style="display: flex; gap: 12px;">
+        <button class="btn-recommendations" (click)="showRecommendationsModal()" *ngIf="ragRecommendations">
+          📋 Voir les recommandations
+        </button>
+        <button class="btn-assistant" (click)="chatWithAssistant()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            <circle cx="9" cy="10" r="1"></circle>
+            <circle cx="12" cy="10" r="1"></circle>
+            <circle cx="15" cy="10" r="1"></circle>
+          </svg>
+          Discuter avec l'assistant IA
+        </button>
+        <button class="btn-primary" (click)="goToValidation()">Valider le résultat →</button>
+      </div>
+    </div>
+
+    <!-- Modal Recommandations -->
+    <div class="modal-overlay" *ngIf="showRecommendationsPopup" (click)="closeRecommendationsModal()">
+      <div class="modal-content" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h2>📋 Recommandations de traitement</h2>
+          <button class="btn-close" (click)="closeRecommendationsModal()">×</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-subtitle">Protocoles basés sur la littérature médicale</p>
+          <div class="recommendations-content">
+            <pre>{{ ragRecommendations }}</pre>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <label class="checkbox-inline">
+            <input type="checkbox" [(ngModel)]="includeRecommendationsInPDF">
+            <span>{{ 'ANALYSES.INCLUDE_IN_REPORT' | translate }}</span>
+          </label>
+          <button class="btn-secondary" (click)="closeRecommendationsModal()">{{ 'COMMON.CLOSE' | translate }}</button>
+        </div>
+      </div>
     </div>
   </ng-container>
 
@@ -324,14 +353,14 @@
               <input type="text" [(ngModel)]="typeCorrection" placeholder="ex: Fracture de Pouteau-Colles">
             </div>
             <div class="form-group">
-              <label>Localisation</label>
+              <label>{{ 'ANALYSES.LOCALIZATION' | translate }}</label>
               <input type="text" [(ngModel)]="localisationCorrection" placeholder="ex: Poignet droit">
             </div>
           </div>
         </ng-container>
 
         <div class="form-group">
-          <label>Observations médicales</label>
+          <label>{{ 'ANALYSES.OBSERVATIONS' | translate }}</label>
           <textarea [(ngModel)]="observations" rows="4"
                     placeholder="Ajoutez vos observations, recommandations, traitement suggéré..."></textarea>
         </div>
@@ -356,7 +385,7 @@
 
         <div class="done-recap">
           <div class="done-row">
-            <span>Patient</span>
+            <span>{{ 'ANALYSES.PATIENT' | translate }}</span>
             <strong>{{ selectedPatient?.first_name }} {{ selectedPatient?.last_name }}</strong>
           </div>
           <div class="done-row">
@@ -379,6 +408,25 @@
           <button class="btn-pdf" (click)="downloadPDF()">
             📄 Télécharger le rapport PDF
           </button>
+          
+          <!-- Certificat médical -->
+          <div class="certificat-section">
+            <label class="certificat-checkbox">
+              <input type="checkbox" [(ngModel)]="includeCertificat">
+              <span>+ Certificat médical</span>
+            </label>
+            <input 
+              type="number" 
+              [(ngModel)]="nbJoursArret" 
+              min="1" 
+              max="90"
+              placeholder="Jours"
+              class="nb-jours-input"
+              [disabled]="!includeCertificat"
+              *ngIf="includeCertificat">
+            <span class="jours-label" *ngIf="includeCertificat">jour(s) d'arrêt</span>
+          </div>
+          
           <button class="btn-primary" (click)="reset()">
             + Nouvelle analyse
           </button>

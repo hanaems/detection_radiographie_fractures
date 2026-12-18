@@ -1,18 +1,19 @@
 <app-sidebar></app-sidebar>
+<app-topbar></app-topbar>
 <div class="main-content">
 
   <!-- Header -->
   <div class="page-header">
       <div class="header-left">
-        <h1>Mes Patients</h1>
-        <p>{{ patients.length }} patient(s) enregistré(s)</p>
+        <h1>{{ 'PATIENTS.TITLE' | translate }}</h1>
+        <p>{{ patients.length }} {{ 'PATIENTS.COUNT' | translate }}</p>
       </div>
       <button class="btn-primary" (click)="openAddModal()">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
-        Nouveau patient
+        {{ 'PATIENTS.ADD_PATIENT' | translate }}
       </button>
     </div>
 
@@ -22,24 +23,24 @@
         <circle cx="11" cy="11" r="8"></circle>
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>
-      <input type="text" placeholder="Rechercher par nom ou téléphone..."
+      <input type="text" [placeholder]="'PATIENTS.SEARCH' | translate"
              [(ngModel)]="searchQuery" (input)="search()">
     </div>
 
     <!-- Loading -->
     <div class="loading-state" *ngIf="loading">
       <div class="spinner"></div>
-      <p>Chargement des patients...</p>
+      <p>{{ 'COMMON.LOADING' | translate }}</p>
     </div>
 
     <!-- Vide -->
     <div class="empty-state" *ngIf="!loading && filteredPatients.length === 0">
       <div class="empty-icon">👤</div>
-      <h3>Aucun patient trouvé</h3>
-      <p *ngIf="searchQuery">Aucun résultat pour "{{ searchQuery }}"</p>
-      <p *ngIf="!searchQuery">Ajoutez votre premier patient pour commencer</p>
+      <h3>{{ 'PATIENTS.NO_PATIENTS' | translate }}</h3>
+      <p *ngIf="searchQuery">{{ 'PATIENTS.NO_RESULTS' | translate }} "{{ searchQuery }}"</p>
+      <p *ngIf="!searchQuery">{{ 'PATIENTS.ADD_FIRST' | translate }}</p>
       <button class="btn-primary" (click)="openAddModal()" *ngIf="!searchQuery">
-        Ajouter un patient
+        {{ 'PATIENTS.ADD_PATIENT' | translate }}
       </button>
     </div>
 
@@ -57,7 +58,7 @@
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                 <circle cx="12" cy="7" r="4"></circle>
               </svg>
-              {{ p.sexe === 'M' ? 'Masculin' : 'Féminin' }}
+              {{ p.sexe === 'M' ? ('PATIENTS.MALE' | translate) : ('PATIENTS.FEMALE' | translate) }}
             </span>
             <span *ngIf="p.date_naissance">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -80,12 +81,12 @@
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
               <polyline points="14 2 14 8 20 8"></polyline>
             </svg>
-            {{ p.nb_examens || 0 }} examen(s)
+            {{ p.nb_examens || 0 }} {{ 'PATIENTS.EXAMS' | translate }}
           </div>
         </div>
         <div class="patient-actions" (click)="$event.stopPropagation()">
           <button class="btn-view" (click)="viewPatient(p.id!)">
-            Voir dossier
+            {{ 'PATIENTS.VIEW_FILE' | translate }}
           </button>
           <button class="btn-delete" (click)="confirmDelete(p.id!)">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -103,59 +104,59 @@
 <div class="modal-overlay" *ngIf="showAddModal" (click)="closeModal()">
   <div class="modal" (click)="$event.stopPropagation()">
     <div class="modal-header">
-      <h2>Nouveau patient</h2>
+      <h2>{{ 'PATIENTS.ADD_PATIENT' | translate }}</h2>
       <button class="modal-close" (click)="closeModal()">✕</button>
     </div>
 
     <form (ngSubmit)="submitPatient()" class="modal-form">
       <div class="form-row">
         <div class="form-group">
-          <label>Prénom *</label>
+          <label>{{ 'PATIENTS.FIRST_NAME' | translate }} *</label>
           <input type="text" [(ngModel)]="newPatient.first_name" name="first_name"
-                 placeholder="Prénom" required>
+                 [placeholder]="'PATIENTS.FIRST_NAME' | translate" required>
         </div>
         <div class="form-group">
-          <label>Nom *</label>
+          <label>{{ 'PATIENTS.LAST_NAME' | translate }} *</label>
           <input type="text" [(ngModel)]="newPatient.last_name" name="last_name"
-                 placeholder="Nom de famille" required>
+                 [placeholder]="'PATIENTS.LAST_NAME' | translate" required>
         </div>
       </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label>Date de naissance</label>
+          <label>{{ 'PATIENTS.DATE_OF_BIRTH' | translate }}</label>
           <input type="date" [(ngModel)]="newPatient.date_naissance" name="dob">
         </div>
         <div class="form-group">
-          <label>Sexe</label>
+          <label>{{ 'PATIENTS.GENDER' | translate }}</label>
           <select [(ngModel)]="newPatient.sexe" name="sexe">
-            <option value="">— Sélectionner —</option>
-            <option value="M">Masculin</option>
-            <option value="F">Féminin</option>
+            <option value="">— {{ 'PATIENTS.SELECT' | translate }} —</option>
+            <option value="M">{{ 'PATIENTS.MALE' | translate }}</option>
+            <option value="F">{{ 'PATIENTS.FEMALE' | translate }}</option>
           </select>
         </div>
       </div>
 
       <div class="form-group">
-        <label>Téléphone</label>
-        <input type="tel" [(ngModel)]="newPatient.telephone" name="tel" placeholder="06 00 00 00 00">
+        <label>{{ 'PATIENTS.PHONE' | translate }}</label>
+        <input type="tel" [(ngModel)]="newPatient.telephone" name="tel" [placeholder]="'PATIENTS.PHONE_PLACEHOLDER' | translate">
       </div>
 
       <div class="form-group">
-        <label>Adresse</label>
-        <input type="text" [(ngModel)]="newPatient.adresse" name="adresse" placeholder="Adresse complète">
+        <label>{{ 'PATIENTS.ADDRESS' | translate }}</label>
+        <input type="text" [(ngModel)]="newPatient.adresse" name="adresse" [placeholder]="'PATIENTS.ADDRESS_PLACEHOLDER' | translate">
       </div>
 
       <div class="form-group">
-        <label>Antécédents médicaux</label>
+        <label>{{ 'PATIENTS.MEDICAL_HISTORY' | translate }}</label>
         <textarea [(ngModel)]="newPatient.antecedents" name="antecedents" rows="3"
-                  placeholder="Diabète, hypertension, allergies..."></textarea>
+                  [placeholder]="'PATIENTS.MEDICAL_HISTORY_PLACEHOLDER' | translate"></textarea>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn-cancel" (click)="closeModal()">Annuler</button>
+        <button type="button" class="btn-cancel" (click)="closeModal()">{{ 'COMMON.CANCEL' | translate }}</button>
         <button type="submit" class="btn-primary" [disabled]="submitting || !newPatient.first_name || !newPatient.last_name">
-          {{ submitting ? 'Enregistrement...' : 'Créer le dossier' }}
+          {{ submitting ? ('PATIENTS.CREATING' | translate) : ('PATIENTS.CREATE' | translate) }}
         </button>
       </div>
     </form>
@@ -166,14 +167,14 @@
 <div class="modal-overlay" *ngIf="deleteConfirmId" (click)="cancelDelete()">
   <div class="modal modal-small" (click)="$event.stopPropagation()">
     <div class="modal-header">
-      <h2>Confirmer la suppression</h2>
+      <h2>{{ 'PATIENTS.DELETE_CONFIRM' | translate }}</h2>
     </div>
     <div class="modal-body">
-      <p>Cette action supprimera définitivement le patient et tous ses examens.</p>
+      <p>{{ 'PATIENTS.DELETE_WARNING' | translate }}</p>
     </div>
     <div class="modal-footer">
-      <button class="btn-cancel" (click)="cancelDelete()">Annuler</button>
-      <button class="btn-danger" (click)="deletePatient()">Supprimer</button>
+      <button class="btn-cancel" (click)="cancelDelete()">{{ 'COMMON.CANCEL' | translate }}</button>
+      <button class="btn-danger" (click)="deletePatient()">{{ 'PATIENTS.DELETE' | translate }}</button>
     </div>
   </div>
 </div>

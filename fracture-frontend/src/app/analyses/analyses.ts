@@ -2,7 +2,9 @@ import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
+import { CustomTranslatePipe } from '../pipes/translate.pipe';
 import { SidebarComponent } from '../shared/sidebar/sidebar';
+import { TopbarComponent } from '../shared/topbar/topbar';
 import { PatientService, Patient } from '../services/patient.service';
 import { ExamenService } from '../services/examen.service';
 import { ChatService } from '../services/chat.service';
@@ -12,7 +14,7 @@ type Step = 'form' | 'analyzing' | 'results' | 'validation' | 'done';
 @Component({
   selector: 'app-analyses',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, SidebarComponent],
+  imports: [CommonModule, FormsModule, RouterModule, CustomTranslatePipe, SidebarComponent, TopbarComponent],
   templateUrl: './analyses.html',
   styleUrls: ['./analyses.scss']
 })
@@ -37,6 +39,13 @@ export class AnalysesComponent implements OnInit {
   imageOriginale = '';
   imageAnnotee   = '';
   imageGradcam   = '';
+  ragRecommendations: string | null = null;
+  showRecommendationsPopup = false;
+  includeRecommendationsInPDF = false;
+
+  // ── Certificat médical ───────────────────────────────────────────────────
+  includeCertificat = false;
+  nbJoursArret = 7;
 
   // ── Validation ───────────────────────────────────────────────────────────
   decision = 'confirme';
@@ -184,6 +193,7 @@ export class AnalysesComponent implements OnInit {
             this.imageOriginale  = result.images.originale;
             this.imageAnnotee    = result.images.annotee;
             this.imageGradcam    = result.images.gradcam || result.images.originale;
+            this.ragRecommendations = result.rag?.recommendations || null;
             // Préremplir la validation
             this.fractureFinaleBool = result.efficientnet.prediction === 'Fracture';
             if (result.yolo.zones?.length > 0) {
@@ -219,6 +229,7 @@ export class AnalysesComponent implements OnInit {
       type_fracture:   this.typeCorrection   || undefined,
       localisation:    this.localisationCorrection || undefined,
       observations:    this.observations     || undefined,
+      include_recommendations: this.includeRecommendationsInPDF,
     }).subscribe({
       next: () => {
         this.pdfUrl = this.examenService.getRapportUrl(this.examenId!);
@@ -239,9 +250,10 @@ export class AnalysesComponent implements OnInit {
     
     console.log('Téléchargement PDF pour examen:', this.examenId);
     
+    // 1. Télécharger le rapport principal
     this.examenService.downloadRapport(this.examenId).subscribe({
       next: (blob) => {
-        console.log('PDF reçu, taille:', blob.size);
+        console.log('PDF rapport reçu, taille:', blob.size);
         
         if (blob.size === 0) {
           alert('Erreur: Le PDF est vide');
@@ -256,10 +268,48 @@ export class AnalysesComponent implements OnInit {
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 100);
+        
+        // 2. Si certificat coché, le télécharger aussi
+        if (this.includeCertificat) {
+          setTimeout(() => {
+            this.downloadCertificat();
+          }, 500);
+        }
       },
       error: (err) => {
         console.error('Erreur téléchargement PDF:', err);
         alert('Erreur lors du téléchargement du rapport PDF');
+      }
+    });
+  }
+
+  // ── Télécharger certificat médical ────────────────────────────────────────
+  downloadCertificat() {
+    if (!this.examenId) return;
+    
+    console.log('Téléchargement certificat pour examen:', this.examenId, 'nb jours:', this.nbJoursArret);
+    
+    this.examenService.downloadCertificat(this.examenId, this.nbJoursArret).subscribe({
+      next: (blob) => {
+        console.log('Certificat reçu, taille:', blob.size);
+        
+        if (blob.size === 0) {
+          alert('Erreur: Le certificat est vide');
+          return;
+        }
+        
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `certificat_medical_${this.examenId}_${Date.now()}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 100);
+      },
+      error: (err) => {
+        console.error('Erreur téléchargement certificat:', err);
+        alert('Erreur lors du téléchargement du certificat médical');
       }
     });
   }
@@ -279,6 +329,9 @@ export class AnalysesComponent implements OnInit {
     this.imageOriginale    = '';
     this.imageAnnotee      = '';
     this.imageGradcam      = '';
+    this.ragRecommendations = null;
+    this.showRecommendationsPopup = false;
+    this.includeRecommendationsInPDF = false;
     this.decision          = 'confirme';
     this.observations      = '';
     this.typeCorrection    = '';
@@ -291,6 +344,15 @@ export class AnalysesComponent implements OnInit {
     if (!dob) return '';
     const diff = Date.now() - new Date(dob).getTime();
     return Math.floor(diff / (1000*60*60*24*365.25)) + ' ans';
+  }
+
+  // ── Modal Recommandations ────────────────────────────────────────────────
+  showRecommendationsModal() {
+    this.showRecommendationsPopup = true;
+  }
+
+  closeRecommendationsModal() {
+    this.showRecommendationsPopup = false;
   }
 
   // ── Chat avec Assistant IA ───────────────────────────────────────────────
@@ -307,9 +369,12 @@ export class AnalysesComponent implements OnInit {
       question: 'Peux-tu analyser cette radiographie et me donner ton interprétation médicale en détail ?'
     }).subscribe({
       next: (response) => {
-        // Rediriger vers l'assistant avec la conversation créée
+        // Rediriger vers l'assistant avec la conversation créée ET l'examen ID pour le retour
         this.router.navigate(['/assistant-ia'], { 
-          queryParams: { conversationId: response.conversation_id }
+          queryParams: { 
+            conversationId: response.conversation_id,
+            examenId: this.examenId
+          }
         });
       },
       error: (err) => {

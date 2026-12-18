@@ -2,12 +2,15 @@ import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
+import { CustomTranslatePipe } from '../pipes/translate.pipe';
+import { I18nService } from '../services/i18n.service';
 import { SidebarComponent } from '../shared/sidebar/sidebar';
+import { TopbarComponent } from '../shared/topbar/topbar';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule, SidebarComponent],
+  imports: [CommonModule, RouterModule, CustomTranslatePipe, SidebarComponent, TopbarComponent],
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.scss']
 })
@@ -24,8 +27,14 @@ export class DashboardComponent implements OnInit {
 
   constructor(
     private http: HttpClient,
-    private cdr: ChangeDetectorRef
-  ) {}
+    private cdr: ChangeDetectorRef,
+    public i18n: I18nService
+  ) {
+    // Écouter les changements de langue
+    window.addEventListener('languagechange', () => {
+      this.cdr.detectChanges();
+    });
+  }
 
   ngOnInit() {
     this.loadDashboardData();

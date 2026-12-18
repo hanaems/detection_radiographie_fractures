@@ -1,14 +1,15 @@
 import { Component, OnInit, ViewChild, ElementRef, ChangeDetectorRef, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { CustomTranslatePipe } from '../pipes/translate.pipe';
 import { ChatService, Conversation, Message } from '../services/chat.service';
 import { Nl2brPipe } from './nl2br.pipe';
 
 @Component({
   selector: 'app-assistant-ia',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, Nl2brPipe],
+  imports: [CommonModule, FormsModule, RouterModule, CustomTranslatePipe, Nl2brPipe],
   templateUrl: './assistant-ia.html',
   styleUrls: ['./assistant-ia.scss']
 })
@@ -28,10 +29,15 @@ export class AssistantIaComponent implements OnInit {
   sending = false;
   
   userId = 0;
+  
+  // Pour gérer le retour
+  returnToAnalysis = false;
+  examenId: number | null = null;
 
   constructor(
     private chatService: ChatService,
     private route: ActivatedRoute,
+    private router: Router,
     private cdr: ChangeDetectorRef,
     private ngZone: NgZone
   ) {}
@@ -46,6 +52,12 @@ export class AssistantIaComponent implements OnInit {
     
     // Vérifier si une conversation est passée en paramètre
     this.route.queryParams.subscribe(params => {
+      // Vérifier si on vient d'une analyse
+      if (params['examenId']) {
+        this.examenId = parseInt(params['examenId']);
+        this.returnToAnalysis = true;
+      }
+      
       if (params['conversationId']) {
         const convId = parseInt(params['conversationId']);
         this.loadMessages(convId);
@@ -54,10 +66,27 @@ export class AssistantIaComponent implements OnInit {
           const conv = this.conversations.find(c => c.id === convId);
           if (conv) {
             this.currentConversation = conv;
+            // Si la conversation a un examen_id, on peut retourner vers l'analyse
+            if (conv.examen_id) {
+              this.examenId = conv.examen_id;
+              this.returnToAnalysis = true;
+            }
           }
         }, 500);
       }
     });
+  }
+  
+  // ── NAVIGATION RETOUR ────────────────────────────────────────────────────
+  
+  goBack() {
+    if (this.returnToAnalysis && this.examenId) {
+      // Retourner vers la page d'analyse avec l'examen
+      this.router.navigate(['/analyses'], { queryParams: { examen_id: this.examenId } });
+    } else {
+      // Retourner vers le dashboard
+      this.router.navigate(['/dashboard']);
+    }
   }
 
   // ── CONVERSATIONS ────────────────────────────────────────────────────────
@@ -372,5 +401,21 @@ export class AssistantIaComponent implements OnInit {
     if (days < 7) return `Il y a ${days}j`;
     
     return date.toLocaleDateString('fr-FR');
+  }
+
+  // Méthodes pour les suggestions
+  setSuggestion1() {
+    this.messageText = 'Quels sont les types de fractures les plus fréquents ?';
+    this.sendMessage();
+  }
+
+  setSuggestion2() {
+    this.messageText = 'Comment identifier une fracture sur une radiographie ?';
+    this.sendMessage();
+  }
+
+  setSuggestion3() {
+    this.messageText = 'Quelles sont les complications possibles d\'une fracture ?';
+    this.sendMessage();
   }
 }

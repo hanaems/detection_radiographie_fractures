@@ -7,6 +7,7 @@ export const routes: Routes = [
   { path: 'auth/register', loadComponent: () => import('./auth/register/register').then(m => m.RegisterComponent) },
   { path: 'dashboard',     loadComponent: () => import('./dashboard/dashboard').then(m => m.DashboardComponent) },
   { path: 'profile',       loadComponent: () => import('./profile/profile').then(m => m.ProfileComponent) },
+  { path: 'settings',      loadComponent: () => import('./settings/settings').then(m => m.SettingsComponent) },
   { path: 'patients',      loadComponent: () => import('./patients/list/patients-list').then(m => m.PatientsListComponent) },
   { path: 'patients/:id',  loadComponent: () => import('./patients/detail/patient-detail').then(m => m.PatientDetailComponent) },
   { path: 'analyses',      loadComponent: () => import('./analyses/analyses').then(m => m.AnalysesComponent) },

@@ -3,7 +3,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 .app-sidebar {
-  width: 260px;
+  width: var(--sidebar-width);
   height: 100vh;
   position: fixed;
   left: 0;
@@ -12,8 +12,28 @@
   border-right: 1px solid rgba(255,255,255,0.08);
   display: flex;
   flex-direction: column;
-  z-index: 100;
+  z-index: 1000;
   overflow-y: auto;
+  
+  /* Empêcher le scrollbar de pousser le contenu */
+  scrollbar-gutter: stable;
+  
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  
+  &::-webkit-scrollbar-track {
+    background: rgba(255,255,255,0.05);
+  }
+  
+  &::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.2);
+    border-radius: 3px;
+    
+    &:hover {
+      background: rgba(255,255,255,0.3);
+    }
+  }
 }
 
 /* ── Brand Logo ───────────────────────────────────────────────────────── */

@@ -10,9 +10,11 @@
 
 /* ── Main Content ─────────────────────────────────────────────────────── */
 .main-content {
-  margin-left: 260px;
+  margin-left: var(--sidebar-width);
+  margin-top: var(--topbar-height);
   flex: 1;
   padding: 40px;
+  min-height: calc(100vh - var(--topbar-height));
 }
 
 .page-header {

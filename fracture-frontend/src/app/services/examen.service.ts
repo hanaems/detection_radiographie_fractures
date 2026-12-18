@@ -38,6 +38,7 @@ export interface Validation {
   localisation?: string;
   observations?: string;
   validated_at?: string;
+  include_recommendations?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -66,6 +67,7 @@ export class ExamenService {
     type_fracture?: string;
     localisation?: string;
     observations?: string;
+    include_recommendations?: boolean;
   }): Observable<any> {
     return this.http.post(`${this.api}/examens/${examenId}/validate`, data);
   }
@@ -84,6 +86,13 @@ export class ExamenService {
 
   downloadRapport(examenId: number): Observable<Blob> {
     return this.http.get(`${this.api}/examens/${examenId}/rapport`, { 
+      responseType: 'blob',
+      withCredentials: false
+    });
+  }
+
+  downloadCertificat(examenId: number, nbJours: number): Observable<Blob> {
+    return this.http.get(`${this.api}/examens/${examenId}/certificat?nb_jours=${nbJours}`, { 
       responseType: 'blob',
       withCredentials: false
     });

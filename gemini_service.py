@@ -63,7 +63,14 @@ class GeminiService:
     def analyze_xray_with_context(self, image_base64: str, efficientnet_result: dict,
                                    yolo_result: dict, patient_info: dict = None,
                                    question: str = None) -> str:
-        """Analyse le contexte complet d'un examen et génère une introduction médicale."""
+        """Analyse le contexte complet d'un examen et génère une introduction médicale enrichie par RAG."""
+        
+        # Importer le service RAG
+        try:
+            from rag_service import rag_service
+            rag_available = True
+        except:
+            rag_available = False
 
         # Construire le contexte
         yolo_zones = ", ".join([d.get("label","") for d in yolo_result.get("detections",[])])
@@ -74,6 +81,31 @@ class GeminiService:
             ant  = patient_info.get("antecedents","")
             if age: patient_ctx += f"Patient : {sexe} {age} ans."
             if ant: patient_ctx += f" Antécédents : {ant}."
+
+        # Obtenir les recommandations RAG si fracture détectée
+        rag_recommendations = ""
+        is_fracture = efficientnet_result.get('prediction') == 'Fracture'
+        
+        if is_fracture and rag_available:
+            try:
+                # Chercher dans la base de connaissances médicales
+                partie_corps = patient_info.get('partie_corps', 'os') if patient_info else 'os'
+                fracture_types = [d.get('label', '') for d in yolo_result.get('detections', [])]
+                fracture_type = fracture_types[0] if fracture_types else None
+                
+                rag_docs = rag_service.search_medical_knowledge(
+                    f"traitement fracture {partie_corps} {fracture_type or ''}",
+                    n_results=2
+                )
+                
+                if rag_docs:
+                    rag_recommendations = "\n\n📚 PROTOCOLES MÉDICAUX PERTINENTS (issus de la littérature):\n\n"
+                    for i, doc in enumerate(rag_docs, 1):
+                        # Limiter la longueur pour ne pas surcharger le prompt
+                        content = doc['content'][:500] + "..." if len(doc['content']) > 500 else doc['content']
+                        rag_recommendations += f"[Source {i}]\n{content}\n\n"
+            except Exception as e:
+                print(f"⚠️ Erreur RAG: {e}")
 
         prompt = f"""Contexte d'une analyse radiologique :
 
@@ -88,10 +120,10 @@ Résultat YOLOv8 :
 - Détections : {yolo_result.get('nb_detections', 0)} zone(s)
 - Zones identifiées : {yolo_zones or 'Aucune'}
 - Accord des modèles : {'Oui' if efficientnet_result.get('prediction') == 'Fracture' and yolo_result.get('has_fracture') else 'Non'}
+{rag_recommendations}
+Question du médecin : {question or "Présente-toi et résume ce que tu as analysé. Mentionne les protocoles pertinents si fracture détectée."}
 
-Question du médecin : {question or "Présente-toi et résume ce que tu as analysé. Attends les questions du médecin."}
-
-Réponds en français de façon concise. Commence par présenter le résumé du cas, puis attends les questions."""
+Réponds en français de façon concise et professionnelle. Si fracture détectée et protocoles fournis ci-dessus, intègre-les naturellement dans ta réponse."""
 
         return self.send_message_simple(prompt)
 

@@ -187,15 +187,16 @@ def chat_analyze_context(data: ChatAnalyzeRequest, user_id: int = Query(...), db
     }
     
     # Infos patient
-    patient_info = None
+    patient_info = {}
     if examen.patient:
         patient_info = {
             "age": (datetime.now().year - examen.patient.date_naissance.year) if examen.patient.date_naissance else None,
             "sexe": examen.patient.sexe,
-            "antecedents": examen.patient.antecedents
+            "antecedents": examen.patient.antecedents,
+            "partie_corps": examen.partie_corps
         }
     
-    # Analyser avec Gemini
+    # Analyser avec Gemini + RAG
     try:
         response_text = gemini_service.analyze_xray_with_context(
             image_base64=examen.image_originale,
@@ -249,6 +250,22 @@ def chat_analyze_context(data: ChatAnalyzeRequest, user_id: int = Query(...), db
         "analysis": response_text,
         "examen_id": examen.id
     }
+
+@router.get("/rag/search")
+def rag_search(query: str = Query(...), n_results: int = Query(default=3, le=10), db: Session = Depends(get_db)):
+    """Recherche dans la base de connaissances médicales RAG"""
+    try:
+        from rag_service import rag_service
+        
+        documents = rag_service.search_medical_knowledge(query, n_results=n_results)
+        
+        return {
+            "query": query,
+            "results_count": len(documents),
+            "documents": documents
+        }
+    except Exception as e:
+        raise HTTPException(500, f"Erreur RAG : {str(e)}")
 
 # ══════════════════════════════════════════════════════════════════════════════
 # UPLOAD PDF ET ANALYSE

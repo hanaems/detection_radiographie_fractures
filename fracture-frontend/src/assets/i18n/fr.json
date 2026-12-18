@@ -1,0 +1,172 @@
+{
+  "SIDEBAR": {
+    "BRAND": "FractureAI",
+    "SUBTITLE": "Détection IA",
+    "DASHBOARD": "Tableau de bord",
+    "PATIENTS": "Patients",
+    "ANALYSES": "Analyses IA",
+    "HISTORIQUE": "Historique",
+    "ASSISTANT": "Assistant IA",
+    "ASSISTANT_BADGE": "Nouveau",
+    "TOOLS": "Outils",
+    "STATISTICS": "Statistiques",
+    "DOCUMENTATION": "Documentation",
+    "PROFILE": "Mon profil",
+    "SETTINGS": "Paramètres",
+    "LOGOUT": "Déconnexion"
+  },
+  "SETTINGS": {
+    "TITLE": "Paramètres",
+    "SUBTITLE": "Gérez vos préférences et personnalisez votre expérience",
+    "APPEARANCE": "Apparence",
+    "LANGUAGE": "Langue",
+    "PREFERENCES": "Préférences",
+    "SECURITY": "Sécurité",
+    "PROFILE": "Profil",
+    "THEME": {
+      "TITLE": "Thème",
+      "LIGHT": "Clair",
+      "LIGHT_DESC": "Thème lumineux",
+      "DARK": "Sombre",
+      "DARK_DESC": "Thème sombre",
+      "SYSTEM": "Système",
+      "SYSTEM_DESC": "Suit le système"
+    },
+    "LANG": {
+      "TITLE": "Choisissez la langue de l'interface",
+      "FRENCH": "Français",
+      "ENGLISH": "English"
+    },
+    "PREFS": {
+      "DATE_FORMAT": "Format de date",
+      "NOTIFICATIONS": "Notifications",
+      "NOTIF_ENABLE": "Activer les notifications",
+      "NOTIF_ENABLE_DESC": "Recevoir des notifications dans l'application",
+      "NOTIF_ANALYSIS": "Nouvelles analyses",
+      "NOTIF_ANALYSIS_DESC": "Être notifié des nouvelles analyses",
+      "NOTIF_APPOINTMENTS": "Rendez-vous",
+      "NOTIF_APPOINTMENTS_DESC": "Être notifié des prochains rendez-vous",
+      "DISPLAY": "Affichage",
+      "COMPACT_MODE": "Mode compact",
+      "COMPACT_MODE_DESC": "Réduire l'espacement dans les listes",
+      "SHOW_AVATARS": "Afficher les avatars",
+      "SHOW_AVATARS_DESC": "Afficher les photos de profil"
+    },
+    "SEC": {
+      "TITLE": "Gérez la sécurité de votre compte",
+      "CHANGE_PASSWORD": "Changer le mot de passe",
+      "CURRENT_PASSWORD": "Mot de passe actuel",
+      "NEW_PASSWORD": "Nouveau mot de passe",
+      "CONFIRM_PASSWORD": "Confirmer le nouveau mot de passe",
+      "MIN_CHARS": "Minimum 8 caractères",
+      "BTN_CHANGE": "Changer le mot de passe",
+      "SAVING": "Enregistrement..."
+    },
+    "PROF": {
+      "TITLE": "Gérez vos informations personnelles",
+      "CHANGE_PHOTO": "Changer la photo",
+      "FIRST_NAME": "Prénom",
+      "LAST_NAME": "Nom",
+      "EMAIL": "Email",
+      "PHONE": "Téléphone",
+      "SPECIALTY": "Spécialité",
+      "SPECIALTY_PLACEHOLDER": "Ex: Radiologie, Traumatologie...",
+      "BTN_SAVE": "Sauvegarder"
+    },
+    "MESSAGES": {
+      "THEME_SUCCESS": "Thème appliqué avec succès",
+      "LANG_SUCCESS": "Langue mise à jour avec succès",
+      "LANG_SUCCESS_EN": "Language updated successfully",
+      "PREF_SUCCESS": "Préférence mise à jour",
+      "PASSWORD_MISMATCH": "Les mots de passe ne correspondent pas",
+      "PASSWORD_TOO_SHORT": "Le mot de passe doit contenir au moins 8 caractères",
+      "PASSWORD_SUCCESS": "Mot de passe modifié avec succès",
+      "PROFILE_SUCCESS": "Profil mis à jour avec succès"
+    }
+  },
+  "DASHBOARD": {
+    "TITLE": "Tableau de bord",
+    "SUBTITLE": "Vue d'ensemble de l'activité et des statistiques",
+    "viewAll": "Voir tous",
+    "stats": {
+      "patients": "Patients inscrits",
+      "patientsChange": "+12 ce mois",
+      "fractures": "Fractures traitées",
+      "fracturesChange": "+8 cette semaine",
+      "appointments": "Rendez-vous",
+      "thisWeek": "Cette semaine",
+      "followUps": "Suivis en cours",
+      "inTreatment": "En traitement"
+    },
+    "recentPatients": {
+      "title": "Patients récents",
+      "patient": "Patient",
+      "age": "Âge",
+      "lastVisit": "Dernière visite",
+      "status": "Statut"
+    },
+    "upcomingAppointments": {
+      "title": "Rendez-vous à venir",
+      "patient": "Patient",
+      "date": "Date",
+      "time": "Heure",
+      "type": "Type"
+    }
+  },
+  "PATIENTS": {
+    "TITLE": "Patients",
+    "SUBTITLE": "Gestion des dossiers patients"
+  },
+  "ANALYSES": {
+    "TITLE": "Analyses IA",
+    "SUBTITLE": "Détection automatique de fractures"
+  },
+  "HISTORIQUE": {
+    "TITLE": "Historique",
+    "SUBTITLE": "Historique des examens et analyses"
+  },
+  "ASSISTANT": {
+    "TITLE": "Assistant IA",
+    "SUBTITLE": "Posez vos questions médicales"
+  },
+  "PROFILE": {
+    "TITLE": "Mon profil",
+    "SUBTITLE": "Gérez vos informations personnelles"
+  },
+  "COMMON": {
+    "SAVE": "Sauvegarder",
+    "CANCEL": "Annuler",
+    "DELETE": "Supprimer",
+    "EDIT": "Modifier",
+    "CLOSE": "Fermer",
+    "BACK": "Retour",
+    "NEXT": "Suivant",
+    "PREVIOUS": "Précédent",
+    "SEARCH": "Rechercher",
+    "LOADING": "Chargement...",
+    "NO_DATA": "Aucune donnée",
+    "ERROR": "Erreur",
+    "SUCCESS": "Succès"
+  },
+  "TOPBAR": {
+    "SEARCH_PLACEHOLDER": "Rechercher patients, examens...",
+    "SEARCH_LOADING": "Recherche en cours...",
+    "NO_RESULTS": "Aucun résultat trouvé",
+    "THEME_LIGHT": "Passer en mode sombre",
+    "THEME_DARK": "Passer en mode clair",
+    "LANG_SWITCH": "Switch to English",
+    "USER_PROFILE": "Mon profil",
+    "LOGOUT": "Déconnexion",
+    "PATIENT_MALE": "Patient masculin",
+    "PATIENT_FEMALE": "Patient féminin",
+    "EXAM_RADIO": "Examen radiologique",
+    "PATIENT_UNKNOWN": "Patient inconnu",
+    "STATUS": {
+      "EN_ATTENTE": "En attente",
+      "EN_ANALYSE": "En cours",
+      "EN_VALIDATION": "À valider",
+      "VALIDE": "Validé",
+      "REJETE": "Rejeté"
+    }
+  }
+}

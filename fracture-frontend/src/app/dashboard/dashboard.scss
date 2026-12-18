@@ -1,14 +1,16 @@
 .dashboard-layout {
   display: flex;
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--bg-app);
 }
 
 .main-content {
-  margin-left: 250px;
+  margin-left: var(--sidebar-width);
+  margin-top: var(--topbar-height);
   flex: 1;
   padding: 24px;
   max-width: 1600px;
+  min-height: calc(100vh - var(--topbar-height));
 }
 
 // ── Page Header ──
@@ -18,13 +20,13 @@
   h1 {
     font-size: 22px;
     font-weight: 700;
-    color: #1a1a1a;
+    color: var(--text-primary);
     margin: 0 0 4px 0;
   }
 
   p {
     font-size: 13px;
-    color: #6b7280;
+    color: var(--text-secondary);
     margin: 0;
   }
 }
@@ -38,10 +40,10 @@
 }
 
 .stat-card {
-  background: white;
+  background: var(--bg-card);
   border-radius: 10px;
   padding: 18px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  box-shadow: var(--shadow-sm);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -49,7 +51,7 @@
 
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    box-shadow: var(--shadow-md);
   }
 }
 
@@ -94,14 +96,14 @@
 
 .stat-label {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--text-secondary);
   margin-bottom: 2px;
 }
 
 .stat-value {
   font-size: 24px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--text-primary);
   margin-bottom: 2px;
 }
 
@@ -127,10 +129,10 @@
 }
 
 .table-card {
-  background: white;
+  background: var(--bg-card);
   border-radius: 10px;
   padding: 18px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  box-shadow: var(--shadow-sm);
 }
 
 .table-header {
@@ -142,7 +144,7 @@
   h3 {
     font-size: 14px;
     font-weight: 600;
-    color: #1a1a1a;
+    color: var(--text-primary);
     margin: 0;
   }
 }
@@ -167,14 +169,14 @@
     border-collapse: collapse;
 
     thead {
-      border-bottom: 2px solid #e5e7eb;
+      border-bottom: 2px solid var(--border-color);
 
       th {
         padding: 10px 8px;
         text-align: left;
         font-size: 11px;
         font-weight: 600;
-        color: #6b7280;
+        color: var(--text-secondary);
         text-transform: uppercase;
         letter-spacing: 0.5px;
       }
@@ -182,11 +184,11 @@
 
     tbody {
       tr {
-        border-bottom: 1px solid #f3f4f6;
+        border-bottom: 1px solid var(--border-light);
         transition: background 0.2s;
 
         &:hover {
-          background: #f9fafb;
+          background: var(--bg-hover);
         }
 
         &:last-child {
@@ -197,10 +199,10 @@
       td {
         padding: 12px 8px;
         font-size: 13px;
-        color: #374151;
+        color: var(--text-body);
 
         strong {
-          color: #1a1a1a;
+          color: var(--text-primary);
           font-weight: 500;
         }
       }

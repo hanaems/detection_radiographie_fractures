@@ -3,35 +3,35 @@
   <div class="sidebar">
     <div class="sidebar-header">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-        <a routerLink="/analyses" style="display:flex;align-items:center;gap:6px;color:#818cf8;font-size:13px;text-decoration:none;">
+        <a (click)="goBack()" style="display:flex;align-items:center;gap:6px;color:#818cf8;font-size:13px;text-decoration:none;cursor:pointer;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
-          Retour
+          {{ returnToAnalysis ? ('ASSISTANT.BACK_TO_ANALYSIS' | translate) : ('ASSISTANT.BACK_TO_DASHBOARD' | translate) }}
         </a>
       </div>
-      <h2>🤖 Assistant IA</h2>
+      <h2>🤖 {{ 'ASSISTANT.TITLE' | translate }}</h2>
       <button class="btn-new" (click)="newConversation()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
-        Nouvelle conversation
+        {{ 'ASSISTANT.NEW_CONVERSATION' | translate }}
       </button>
     </div>
 
     <div class="conversations-list">
       <div *ngIf="loading && conversations.length === 0" class="loading">
-        Chargement...
+        {{ 'ASSISTANT.LOADING' | translate }}
       </div>
 
       <div *ngIf="!loading && conversations.length === 0" class="empty-state">
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
         </svg>
-        <p>Aucune conversation</p>
-        <small>Démarrez une nouvelle conversation</small>
+        <p>{{ 'ASSISTANT.NO_CONVERSATIONS' | translate }}</p>
+        <small>{{ 'ASSISTANT.START_NEW' | translate }}</small>
       </div>
 
       <div
@@ -59,18 +59,18 @@
     <div *ngIf="!currentConversation && messages.length === 0" class="welcome">
       <div class="welcome-content">
         <div class="welcome-icon">🩺</div>
-        <h1>Assistant Médical IA</h1>
-        <p>Posez vos questions médicales, analysez des radiographies ou discutez de cas cliniques.</p>
+        <h1>{{ 'ASSISTANT.WELCOME_TITLE' | translate }}</h1>
+        <p>{{ 'ASSISTANT.WELCOME_DESC' | translate }}</p>
         
         <div class="suggestions">
-          <button class="suggestion" (click)="messageText = 'Quels sont les types de fractures les plus fréquents ?'; sendMessage()">
-            Quels sont les types de fractures les plus fréquents ?
+          <button class="suggestion" (click)="setSuggestion1()">
+            {{ 'ASSISTANT.SUGGESTION_1' | translate }}
           </button>
-          <button class="suggestion" (click)="messageText = 'Comment identifier une fracture sur une radiographie ?'; sendMessage()">
-            Comment identifier une fracture sur une radiographie ?
+          <button class="suggestion" (click)="setSuggestion2()">
+            {{ 'ASSISTANT.SUGGESTION_2' | translate }}
           </button>
-          <button class="suggestion" (click)="messageText = 'Quelles sont les complications possibles d\'une fracture ?'; sendMessage()">
-            Quelles complications possibles ?
+          <button class="suggestion" (click)="setSuggestion3()">
+            {{ 'ASSISTANT.SUGGESTION_3' | translate }}
           </button>
         </div>
       </div>
@@ -89,7 +89,7 @@
           </div>
           
           <div class="message-text" [class.loading]="msg.content === '...'">
-            <span *ngIf="msg.content === '...'">Génération de la réponse...</span>
+            <span *ngIf="msg.content === '...'">{{ 'ASSISTANT.GENERATING' | translate }}</span>
             <span *ngIf="msg.content !== '...'" [innerHTML]="msg.content | nl2br"></span>
           </div>
           
@@ -108,14 +108,14 @@
       </div>
 
       <div class="input-controls">
-        <button class="btn-attach" (click)="triggerFileInput()" [disabled]="sending" title="Joindre une image">
+        <button class="btn-attach" (click)="triggerFileInput()" [disabled]="sending" [title]="'ASSISTANT.ATTACH_IMAGE' | translate">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
           </svg>
         </button>
 
         <!-- Bouton upload PDF -->
-        <label class="btn-attach" [class.disabled]="sending" title="Analyser un PDF" style="cursor:pointer;margin-right:4px;">
+        <label class="btn-attach" [class.disabled]="sending" [title]="'ASSISTANT.ANALYZE_PDF' | translate" style="cursor:pointer;margin-right:4px;">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
             <polyline points="14 2 14 8 20 8"></polyline>
@@ -127,7 +127,7 @@
 
         <textarea
           [(ngModel)]="messageText"
-          placeholder="Posez votre question médicale..."
+          [placeholder]="'ASSISTANT.PLACEHOLDER' | translate"
           (keydown)="onEnter($event)"
           [disabled]="sending"
           rows="1"
