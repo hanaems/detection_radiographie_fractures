@@ -51,6 +51,26 @@ export class AdminLogsComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
+  deleteLog(id: number) {
+    this.adminService.deleteLog(id).subscribe({
+      next: () => {
+        this.logs     = this.logs.filter(l => l.id !== id);
+        this.filtered = this.filtered.filter(l => l.id !== id);
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  clearAll() {
+    if (!confirm('Vider tout le journal ? Cette action est irréversible.')) return;
+    this.adminService.clearLogs().subscribe({
+      next: () => {
+        this.logs = []; this.filtered = [];
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
   getInfo(action: string) {
     return this.actionLabels[action] || { label: action, color: 'gray', icon: '📋' };
   }

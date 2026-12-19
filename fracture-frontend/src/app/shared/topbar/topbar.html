@@ -1,61 +1,10 @@
 <div class="topbar">
-  <!-- Barre de recherche -->
-  <div class="search-container">
-    <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <circle cx="11" cy="11" r="8"></circle>
-      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+  <div class="topbar-brand">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.5">
+      <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
     </svg>
-    <input 
-      type="text" 
-      class="search-input" 
-      [placeholder]="'TOPBAR.SEARCH_PLACEHOLDER' | translate"
-      [(ngModel)]="searchQuery"
-      (input)="onSearch()"
-      (focus)="showSearchResults = true">
-    <button class="search-clear" *ngIf="searchQuery" (click)="clearSearch()">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-      </svg>
-    </button>
-
-    <!-- Résultats de recherche -->
-    <div class="search-results" *ngIf="showSearchResults && (searchResults.length > 0 || searchQuery)">
-      <div class="search-loading" *ngIf="isSearching">
-        <div class="spinner"></div>
-        <span>{{ 'TOPBAR.SEARCH_LOADING' | translate }}</span>
-      </div>
-
-      <div class="no-results" *ngIf="!isSearching && searchQuery && searchResults.length === 0">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <p>{{ 'TOPBAR.NO_RESULTS' | translate }}</p>
-      </div>
-
-      <div class="result-item" *ngFor="let result of searchResults" (click)="navigateToResult(result)">
-        <div class="result-icon" [class]="'icon-' + result.type">
-          <svg *ngIf="result.type === 'patient'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-            <circle cx="12" cy="7" r="4"></circle>
-          </svg>
-          <svg *ngIf="result.type === 'examen'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-          </svg>
-        </div>
-        <div class="result-content">
-          <div class="result-title">{{ result.title }}</div>
-          <div class="result-subtitle">{{ result.subtitle }}</div>
-        </div>
-        <div class="result-badge" [class]="'badge-' + result.status" *ngIf="result.status">
-          {{ result.statusLabel }}
-        </div>
-      </div>
-    </div>
+    <span>FractureAI</span>
   </div>
-
   <div class="topbar-controls">
     <!-- Bouton Thème -->
     <button 
@@ -76,14 +25,6 @@
         <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
         <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
       </svg>
-    </button>
-
-    <!-- Bouton Langue -->
-    <button 
-      class="topbar-btn" 
-      (click)="toggleLanguage()"
-      [title]="'TOPBAR.LANG_SWITCH' | translate">
-      <span class="lang-flag">{{ currentLang === 'fr' ? 'FR' : 'EN' }}</span>
     </button>
 
     <!-- Divider -->

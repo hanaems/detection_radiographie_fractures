@@ -48,7 +48,7 @@ export class AnalysesComponent implements OnInit {
   nbJoursArret = 7;
 
   // ── Validation ───────────────────────────────────────────────────────────
-  decision = 'confirme';
+  decision = '';
   fractureFinaleBool = true;
   typeCorrection = '';
   localisationCorrection = '';
@@ -215,7 +215,36 @@ export class AnalysesComponent implements OnInit {
   }
 
   // ── Validation ───────────────────────────────────────────────────────────
-  goToValidation() { this.step = 'validation'; this.cdr.markForCheck(); }
+  rejectAndSubmit() {
+    this.decision = 'rejete';
+    this.cdr.markForCheck();
+  }
+
+  confirmReject() {
+    this.fractureFinaleBool = false;
+    this.saving = true;
+    this.cdr.markForCheck();
+    this.examenService.validateExamen(this.examenId!, {
+      decision: 'rejete',
+      fracture_finale: false,
+      observations: 'Image non concluante — rejeté par le médecin.',
+    }).subscribe({
+      next: () => {
+        this.pdfUrl = this.examenService.getRapportUrl(this.examenId!);
+        this.saving = false;
+        this.step   = 'done';
+        this.cdr.markForCheck();
+      },
+      error: () => { this.saving = false; this.cdr.markForCheck(); }
+    });
+  }
+
+  cancelReject() {
+    this.decision = '';
+    this.cdr.markForCheck();
+  }
+
+  goToValidation() { this.step = 'validation'; this.decision = ''; this.cdr.markForCheck(); }
   backToResults()  { this.step = 'results';    this.cdr.markForCheck(); }
 
   submitValidation() {
@@ -241,7 +270,26 @@ export class AnalysesComponent implements OnInit {
     });
   }
 
-  // ── Télécharger PDF ──────────────────────────────────────────────────────
+  // ── ZOOM LIGHTBOX ────────────────────────────────────────────────────────
+  zoomSrc   = '';
+  zoomTitle = '';
+  zoomLevel = 1;
+
+  openZoom(src: string, title: string) {
+    this.zoomSrc   = src;
+    this.zoomTitle = title;
+    this.zoomLevel = 1;
+    this.cdr.markForCheck();
+  }
+  closeZoom()  { this.zoomSrc = ''; this.zoomLevel = 1; this.cdr.markForCheck(); }
+  zoomIn()     { this.zoomLevel = Math.min(this.zoomLevel + 0.5, 4); this.cdr.markForCheck(); }
+  zoomOut()    { this.zoomLevel = Math.max(this.zoomLevel - 0.5, 1); this.cdr.markForCheck(); }
+  resetZoom()  { this.zoomLevel = 1; this.cdr.markForCheck(); }
+  toggleZoom() { this.zoomLevel = this.zoomLevel > 1 ? 1 : 2; this.cdr.markForCheck(); }
+  onWheel(e: WheelEvent) {
+    e.preventDefault();
+    if (e.deltaY < 0) this.zoomIn(); else this.zoomOut();
+  }
   downloadPDF() {
     if (!this.examenId) {
       alert('Erreur: Aucun examen disponible');
@@ -332,7 +380,7 @@ export class AnalysesComponent implements OnInit {
     this.ragRecommendations = null;
     this.showRecommendationsPopup = false;
     this.includeRecommendationsInPDF = false;
-    this.decision          = 'confirme';
+    this.decision          = '';
     this.observations      = '';
     this.typeCorrection    = '';
     this.localisationCorrection = '';

@@ -1,134 +1,279 @@
-<div class="dashboard-layout">
+<div class="app-layout">
   <app-sidebar></app-sidebar>
-  <app-topbar></app-topbar>
 
-  <main class="main-content">
-    <!-- Header -->
-    <div class="page-header">
-      <div>
-        <h1>{{ 'DASHBOARD.TITLE' | translate }}</h1>
-        <p>{{ 'DASHBOARD.SUBTITLE' | translate }}</p>
+  <div class="main-content">
+
+    <app-topbar></app-topbar>
+
+    <!-- ── HERO ─────────────────────────────────────────────── -->
+    <div class="hero-section">
+      <div class="hero-left">
+        <h1>Bonjour {{ doctorName }} 👋</h1>
+        <p>Voici un aperçu de votre activité aujourd'hui.</p>
       </div>
-    </div>
-
-    <!-- Stats Cards -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-icon blue">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-            <circle cx="9" cy="7" r="4"></circle>
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path>
-          </svg>
-        </div>
-        <div class="stat-content">
-          <div class="stat-label">{{ 'DASHBOARD.STATS.PATIENTS' | translate }}</div>
-          <div class="stat-value">{{stats.patientsInscrits}}</div>
-          <div class="stat-change positive">{{ 'DASHBOARD.STATS.PATIENTS_CHANGE' | translate }}</div>
-        </div>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-icon red">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-          </svg>
-        </div>
-        <div class="stat-content">
-          <div class="stat-label">{{ 'DASHBOARD.STATS.FRACTURES' | translate }}</div>
-          <div class="stat-value">{{stats.fracturesTraitees}}</div>
-          <div class="stat-change positive">{{ 'DASHBOARD.STATS.FRACTURES_CHANGE' | translate }}</div>
-        </div>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-icon green">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <div class="hero-right">
+        <div class="date-badge">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
             <line x1="16" y1="2" x2="16" y2="6"></line>
             <line x1="8" y1="2" x2="8" y2="6"></line>
             <line x1="3" y1="10" x2="21" y2="10"></line>
           </svg>
+          {{ today | titlecase }}
         </div>
-        <div class="stat-content">
-          <div class="stat-label">{{ 'DASHBOARD.STATS.APPOINTMENTS' | translate }}</div>
-          <div class="stat-value">{{stats.rendezVous}}</div>
-          <div class="stat-change neutral">{{ 'DASHBOARD.STATS.THIS_WEEK' | translate }}</div>
+      </div>
+    </div>
+
+    <!-- ── ANALYTICS SECTION ────────────────────────────────── -->
+    <div class="analytics-section">
+
+      <!-- Donut Chart -->
+      <div class="card donut-card">
+        <div class="card-header">
+          <h3>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
+              <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+              <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+            </svg>
+            Répartition globale
+          </h3>
+          <span class="card-sub">Vue d'ensemble</span>
+        </div>
+
+        <div class="donut-layout">
+          <!-- SVG Donut -->
+          <div class="donut-chart-wrap">
+            <svg viewBox="0 0 200 200" class="donut-chart-svg">
+              <!-- Background ring -->
+              <circle cx="100" cy="100" r="70" fill="none" stroke="#f1f5f9" stroke-width="22"/>
+
+              <!-- Patients -->
+              <circle cx="100" cy="100" r="70" fill="none"
+                      stroke="#3b82f6" stroke-width="22"
+                      [attr.stroke-dasharray]="getDonutDash(stats.patientsInscrits) + ' ' + (2 * 3.14159 * 70)"
+                      [attr.stroke-dashoffset]="getDonutOffset(0)"
+                      transform="rotate(-90 100 100)"
+                      class="donut-seg" stroke-linecap="round"/>
+
+              <!-- Analyses -->
+              <circle cx="100" cy="100" r="70" fill="none"
+                      stroke="#8b5cf6" stroke-width="22"
+                      [attr.stroke-dasharray]="getDonutDash(stats.totalExamens) + ' ' + (2 * 3.14159 * 70)"
+                      [attr.stroke-dashoffset]="getDonutOffset(stats.patientsInscrits)"
+                      transform="rotate(-90 100 100)"
+                      class="donut-seg" stroke-linecap="round"/>
+
+              <!-- Anomalies -->
+              <circle cx="100" cy="100" r="70" fill="none"
+                      stroke="#f59e0b" stroke-width="22"
+                      [attr.stroke-dasharray]="getDonutDash(stats.anomaliesDetectees) + ' ' + (2 * 3.14159 * 70)"
+                      [attr.stroke-dashoffset]="getDonutOffset(stats.patientsInscrits + stats.totalExamens)"
+                      transform="rotate(-90 100 100)"
+                      class="donut-seg" stroke-linecap="round"/>
+
+              <!-- Validés -->
+              <circle cx="100" cy="100" r="70" fill="none"
+                      stroke="#10b981" stroke-width="22"
+                      [attr.stroke-dasharray]="getDonutDash(stats.valides) + ' ' + (2 * 3.14159 * 70)"
+                      [attr.stroke-dashoffset]="getDonutOffset(stats.patientsInscrits + stats.totalExamens + stats.anomaliesDetectees)"
+                      transform="rotate(-90 100 100)"
+                      class="donut-seg" stroke-linecap="round"/>
+
+              <!-- Centre -->
+              <text x="100" y="93" text-anchor="middle" font-size="28" font-weight="800" fill="#1e293b">{{ donutTotal }}</text>
+              <text x="100" y="112" text-anchor="middle" font-size="11" fill="#94a3b8">Total</text>
+            </svg>
+          </div>
+
+          <!-- Légende -->
+          <div class="donut-legend-list">
+            <div class="donut-legend-item">
+              <div class="legend-color-bar" style="background:#3b82f6;"></div>
+              <div class="legend-info">
+                <span class="legend-cat">Patients</span>
+                <span class="legend-pct">{{ getPct(stats.patientsInscrits) }}%</span>
+              </div>
+              <span class="legend-val">{{ stats.patientsInscrits }}</span>
+            </div>
+            <div class="donut-legend-item">
+              <div class="legend-color-bar" style="background:#8b5cf6;"></div>
+              <div class="legend-info">
+                <span class="legend-cat">Analyses</span>
+                <span class="legend-pct">{{ getPct(stats.totalExamens) }}%</span>
+              </div>
+              <span class="legend-val">{{ stats.totalExamens }}</span>
+            </div>
+            <div class="donut-legend-item">
+              <div class="legend-color-bar" style="background:#f59e0b;"></div>
+              <div class="legend-info">
+                <span class="legend-cat">Anomalies</span>
+                <span class="legend-pct">{{ getPct(stats.anomaliesDetectees) }}%</span>
+              </div>
+              <span class="legend-val">{{ stats.anomaliesDetectees }}</span>
+            </div>
+            <div class="donut-legend-item">
+              <div class="legend-color-bar" style="background:#10b981;"></div>
+              <div class="legend-info">
+                <span class="legend-cat">Validés</span>
+                <span class="legend-pct">{{ getPct(stats.valides) }}%</span>
+              </div>
+              <span class="legend-val">{{ stats.valides }}</span>
+            </div>
+            <div class="donut-legend-item">
+              <div class="legend-color-bar" style="background:#ef4444;"></div>
+              <div class="legend-info">
+                <span class="legend-cat">En attente</span>
+                <span class="legend-pct">{{ getPct(stats.enAttente) }}%</span>
+              </div>
+              <span class="legend-val">{{ stats.enAttente }}</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="stat-card">
-        <div class="stat-icon orange">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+      <!-- Line Chart -->
+      <div class="card line-card">
+        <div class="card-header">
+          <h3>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            Évolution des analyses
+          </h3>
+          <div class="filter-tabs">
+            <button [class.active]="lineFilter==='week'"   (click)="setFilter('week')">Sem.</button>
+            <button [class.active]="lineFilter==='month'"  (click)="setFilter('month')">Mois</button>
+            <button [class.active]="lineFilter==='year'"   (click)="setFilter('year')">Année</button>
+          </div>
+        </div>
+
+        <div class="line-chart-legend">
+          <span class="lc-dot" style="background:#3b82f6;"></span> Analyses
+          <span class="lc-dot ml" style="background:#10b981;"></span> Fractures
+        </div>
+
+        <div class="line-chart-wrap">
+          <svg viewBox="0 0 400 160" preserveAspectRatio="none" class="line-chart-svg">
+            <defs>
+              <linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.18"/>
+                <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#10b981" stop-opacity="0.15"/>
+                <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <!-- Grid -->
+            <line x1="0" y1="40"  x2="400" y2="40"  stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="0" y1="80"  x2="400" y2="80"  stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="0" y1="120" x2="400" y2="120" stroke="#f1f5f9" stroke-width="1"/>
+            <!-- Zone analyses -->
+            <path [attr.d]="linePathFill(lineData1)" fill="url(#lg1)"/>
+            <!-- Courbe analyses -->
+            <path [attr.d]="linePath(lineData1)" fill="none" stroke="#3b82f6" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round" class="line-anim"/>
+            <!-- Zone fractures -->
+            <path [attr.d]="linePathFill(lineData2)" fill="url(#lg2)"/>
+            <!-- Courbe fractures -->
+            <path [attr.d]="linePath(lineData2)" fill="none" stroke="#10b981" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round" class="line-anim"/>
+            <!-- Points analyses -->
+            <circle *ngFor="let p of linePoints1" [attr.cx]="p.x" [attr.cy]="p.y" r="4"
+                    fill="white" stroke="#3b82f6" stroke-width="2" class="line-dot"/>
+            <!-- Points fractures -->
+            <circle *ngFor="let p of linePoints2" [attr.cx]="p.x" [attr.cy]="p.y" r="4"
+                    fill="white" stroke="#10b981" stroke-width="2" class="line-dot"/>
           </svg>
-        </div>
-        <div class="stat-content">
-          <div class="stat-label">{{ 'DASHBOARD.STATS.FOLLOWUPS' | translate }}</div>
-          <div class="stat-value">{{stats.suivis}}</div>
-          <div class="stat-change neutral">{{ 'DASHBOARD.STATS.IN_TREATMENT' | translate }}</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Tables Row -->
-    <div class="tables-row">
-      <!-- Patients récents -->
-      <div class="table-card">
-        <div class="table-header">
-          <h3>{{ 'DASHBOARD.RECENT_PATIENTS.TITLE' | translate }}</h3>
-          <a [routerLink]="['/patients']" class="link-view-all">{{ 'DASHBOARD.VIEW_ALL' | translate }} →</a>
-        </div>
-        <div class="table-content">
-          <table>
-            <thead>
-              <tr>
-                <th>{{ 'DASHBOARD.RECENT_PATIENTS.PATIENT' | translate }}</th>
-                <th>{{ 'DASHBOARD.RECENT_PATIENTS.AGE' | translate }}</th>
-                <th>{{ 'DASHBOARD.RECENT_PATIENTS.LAST_VISIT' | translate }}</th>
-                <th>{{ 'DASHBOARD.RECENT_PATIENTS.STATUS' | translate }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let patient of recentPatients">
-                <td><strong>{{patient.name}}</strong></td>
-                <td>{{patient.age}} ans</td>
-                <td>{{patient.lastVisit}}</td>
-                <td><span class="status-badge">{{patient.status}}</span></td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="line-labels">
+            <span *ngFor="let l of lineLabels">{{ l }}</span>
+          </div>
         </div>
       </div>
 
-      <!-- Rendez-vous à venir -->
-      <div class="table-card">
-        <div class="table-header">
-          <h3>{{ 'DASHBOARD.UPCOMING_APPOINTMENTS.TITLE' | translate }}</h3>
-          <a [routerLink]="['/dashboard']" class="link-view-all">{{ 'DASHBOARD.VIEW_ALL' | translate }} →</a>
+    </div>
+
+    <!-- ── MILIEU : Analyses récentes ──────────────────────── -->
+    <div class="middle-full">
+
+      <!-- Analyses récentes -->
+      <div class="card">
+        <div class="card-header">
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
+              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            Analyses récentes
+          </h3>
+          <a routerLink="/historique" class="see-all">Voir tout →</a>
         </div>
-        <div class="table-content">
-          <table>
-            <thead>
-              <tr>
-                <th>{{ 'DASHBOARD.UPCOMING_APPOINTMENTS.PATIENT' | translate }}</th>
-                <th>{{ 'DASHBOARD.UPCOMING_APPOINTMENTS.DATE' | translate }}</th>
-                <th>{{ 'DASHBOARD.UPCOMING_APPOINTMENTS.TIME' | translate }}</th>
-                <th>{{ 'DASHBOARD.UPCOMING_APPOINTMENTS.TYPE' | translate }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let appt of upcomingAppointments">
-                <td><strong>{{appt.patient}}</strong></td>
-                <td>{{appt.date}}</td>
-                <td>{{appt.time}}</td>
-                <td><span class="status-badge">{{appt.type}}</span></td>
-              </tr>
-            </tbody>
-          </table>
+
+        <div class="empty-state" *ngIf="upcomingAppointments.length === 0">
+          <div style="font-size:36px;margin-bottom:8px;">🩻</div>
+          <p>Aucune analyse récente</p>
+        </div>
+
+        <div class="appointment-list" *ngIf="upcomingAppointments.length > 0">
+          <div class="appointment-item" *ngFor="let a of upcomingAppointments">
+            <div class="appt-time">{{ a.time }}</div>
+            <div class="appt-avatar" [style.background]="getAvatarColor(a.patient)">
+              {{ getInitials(a.patient) }}
+            </div>
+            <div class="appt-info">
+              <div class="appt-name">{{ a.patient }}</div>
+              <div class="appt-type">{{ a.type }}</div>
+            </div>
+            <span [class]="'appt-badge ' + (a.type === 'Urgent' ? 'badge-urgent' : 'badge-confirmed')">
+              {{ a.type === 'Urgent' ? 'Urgent' : 'Confirmé' }}
+            </span>
+          </div>
         </div>
       </div>
+
     </div>
-  </main>
+
+    <!-- ── BAS : 2 cartes ────────────────────────────────────── -->
+    <div class="bottom-grid-2">
+    <!-- ── BAS : Derniers patients ──────────────────────────── -->
+    <div class="bottom-full">
+
+      <!-- Derniers patients -->
+      <div class="card" style="width:100%">
+        <div class="card-header">
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+            </svg>
+            Derniers patients
+          </h3>
+          <a routerLink="/patients" class="see-all">Voir tout →</a>
+        </div>
+
+        <div class="empty-state" *ngIf="recentPatients.length === 0">
+          <div style="font-size:36px;margin-bottom:8px;">👤</div>
+          <p>Aucun patient enregistré</p>
+        </div>
+
+        <div class="patient-list" *ngIf="recentPatients.length > 0">
+          <div class="patient-row" *ngFor="let p of recentPatients" [routerLink]="['/patients', p.id]">
+            <div class="patient-avatar" [style.background]="getAvatarColor(p.name)">
+              {{ getInitials(p.name) }}
+            </div>
+            <div class="patient-info">
+              <div class="patient-name">{{ p.name }}</div>
+              <div class="patient-meta">{{ p.status }} · {{ p.lastVisit }}</div>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
 </div>

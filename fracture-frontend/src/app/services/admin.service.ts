@@ -40,6 +40,14 @@ export class AdminService {
     return this.http.get<any[]>(`${this.api}/logs?admin_id=${this.getAdminId()}`);
   }
 
+  deleteLog(id: number): Observable<any> {
+    return this.http.delete(`${this.api}/logs/${id}?admin_id=${this.getAdminId()}`);
+  }
+
+  clearLogs(): Observable<any> {
+    return this.http.delete(`${this.api}/logs?admin_id=${this.getAdminId()}`);
+  }
+
   isAdmin(): boolean {
     return localStorage.getItem('userRole') === 'admin';
   }

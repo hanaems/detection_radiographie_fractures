@@ -1246,12 +1246,21 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
         
         return {
             "stats": {
-                "patientsInscrits": total_patients,
+                "patientsInscrits":  total_patients,
                 "fracturesTraitees": fractures_traitees,
-                "rendezVous": rendez_vous,
-                "suivis": suivis
+                "rendezVous":        rendez_vous,
+                "suivis":            suivis,
+                "totalExamens":      total_examens,
+                "enAttente":         db.query(func.count(Examen.id)).filter(Examen.statut.in_(["en_attente","en_validation"])).scalar() or 0,
+                "valides":           db.query(func.count(Examen.id)).filter(Examen.statut == "valide").scalar() or 0,
+                "anomaliesDetectees": db.query(func.count(AIResult.id)).filter(AIResult.eff_prediction == 'Fracture').scalar() or 0,
+                "confirmes":         db.query(func.count(Validation.id)).filter(Validation.decision == "confirme").scalar() or 0,
+                "corriges":          db.query(func.count(Validation.id)).filter(Validation.decision == "corrige").scalar() or 0,
+                "rejetes":           db.query(func.count(Validation.id)).filter(Validation.decision == "rejete").scalar() or 0,
+                "femmes":            db.query(func.count(Patient.id)).filter(Patient.sexe == "F").scalar() or 0,
+                "hommes":            db.query(func.count(Patient.id)).filter(Patient.sexe == "M").scalar() or 0,
             },
-            "recentPatients": recent_patients,
+            "recentPatients":       recent_patients,
             "upcomingAppointments": upcoming_appointments
         }
     except Exception as e:
@@ -1345,7 +1354,7 @@ def admin_dashboard(admin_id: int, db: Session = Depends(get_db)):
     examens_attente = db.query(Examen).filter(Examen.statut.in_(["en_attente","en_validation"])).count()
 
     # Fractures confirmées
-    fractures = db.query(Validation).filter(Validation.fracture_finale == True).count()
+    fractures = db.query(AIResult).filter(AIResult.eff_prediction == 'Fracture').count()
 
     # Taux confirmation IA
     total_valid   = db.query(Validation).count()
@@ -1465,6 +1474,20 @@ def admin_logs(admin_id: int, db: Session = Depends(get_db), limit: int = 50):
     _check_admin(admin_id, db)
     logs = db.query(ActivityLog).order_by(ActivityLog.created_at.desc()).limit(limit).all()
     return [_log_dict(l) for l in logs]
+
+@app.delete("/api/admin/logs/{log_id}")
+def admin_delete_log(log_id: int, admin_id: int, db: Session = Depends(get_db)):
+    _check_admin(admin_id, db)
+    log = db.query(ActivityLog).filter(ActivityLog.id == log_id).first()
+    if not log: raise HTTPException(404, "Log non trouvé")
+    db.delete(log); db.commit()
+    return {"message": "Log supprimé"}
+
+@app.delete("/api/admin/logs")
+def admin_clear_logs(admin_id: int, db: Session = Depends(get_db)):
+    _check_admin(admin_id, db)
+    db.query(ActivityLog).delete(); db.commit()
+    return {"message": "Journal vidé"}
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 def _medecin_dict(m: User, db: Session):

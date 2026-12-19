@@ -174,17 +174,13 @@
       <!-- Image originale -->
       <div class="result-card">
         <div class="result-card-title">📸 Image originale</div>
-        <div class="img-box">
-          <img [src]="imageOriginale" alt="Originale">
-        </div>
+        <div class="img-box zoomable" (click)="openZoom(imageOriginale, 'Image originale')"><img [src]="imageOriginale" alt="Originale"><div class="zoom-hint">?? Agrandir</div></div>
       </div>
 
       <!-- Grad-CAM -->
       <div class="result-card">
         <div class="result-card-title">🔥 EfficientNet + Grad-CAM</div>
-        <div class="img-box">
-          <img [src]="imageGradcam" alt="Grad-CAM">
-        </div>
+        <div class="img-box zoomable" (click)="openZoom(imageGradcam, 'Grad-CAM')"><img [src]="imageGradcam" alt="Grad-CAM"><div class="zoom-hint">?? Agrandir</div></div>
         <div style="margin-top:10px;padding:8px 12px;background:rgba(239,68,68,.08);
                     border:1px solid rgba(239,68,68,.2);border-radius:8px;
                     font-size:12px;color:#94a3b8;">
@@ -195,9 +191,7 @@
       <!-- Image annotée YOLO -->
       <div class="result-card">
         <div class="result-card-title">🎯 Localisation YOLO</div>
-        <div class="img-box">
-          <img [src]="imageAnnotee" alt="Annotée">
-        </div>
+        <div class="img-box zoomable" (click)="openZoom(imageAnnotee, 'YOLO')"><img [src]="imageAnnotee" alt="Annot�e"><div class="zoom-hint">?? Agrandir</div></div>
       </div>
 
       <!-- Métriques -->
@@ -285,7 +279,7 @@
     <div class="page-header">
       <div>
         <h1>Validation médicale</h1>
-        <p>Confirmez, corrigez ou rejetez le résultat de l'IA</p>
+        <p>Confirmez ou rejetez le résultat de l'analyse IA</p>
       </div>
     </div>
 
@@ -311,31 +305,35 @@
       <!-- Formulaire validation -->
       <div class="val-form-card">
 
-        <!-- Décision -->
-        <div class="decision-group">
-          <div class="decision-btn" [class.selected-confirm]="decision === 'confirme'"
+        <!-- Décision : 2 boutons seulement -->
+        <div class="decision-group-2">
+          <div class="decision-card confirm" [class.active]="decision === 'confirme'"
                (click)="decision='confirme'; fractureFinaleBool=aiResult.efficientnet.prediction==='Fracture'">
-            <span>✅</span>
-            <div>Confirmer</div>
-            <small>Accepter le résultat IA</small>
+            <div class="dc-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </div>
+            <div class="dc-title">Confirmer</div>
+            <div class="dc-sub">Accepter le résultat IA</div>
           </div>
-          <div class="decision-btn" [class.selected-correct]="decision === 'corrige'"
-               (click)="decision='corrige'">
-            <span>✏️</span>
-            <div>Corriger</div>
-            <small>Modifier le résultat</small>
-          </div>
-          <div class="decision-btn" [class.selected-reject]="decision === 'rejete'"
-               (click)="decision='rejete'; fractureFinaleBool=false">
-            <span>❌</span>
-            <div>Rejeter</div>
-            <small>Image non concluante</small>
+
+          <div class="decision-card reject" [class.active]="decision === 'rejete'"
+               (click)="rejectAndSubmit()">
+            <div class="dc-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </div>
+            <div class="dc-title">Rejeter</div>
+            <div class="dc-sub">Image non concluante</div>
           </div>
         </div>
 
-        <!-- Champs correction -->
-        <ng-container *ngIf="decision !== 'rejete'">
-          <div class="form-group">
+        <!-- Champs uniquement si Confirmer -->
+        <ng-container *ngIf="decision === 'confirme'">
+          <div class="form-group" style="margin-top:20px;">
             <label>Fracture présente ?</label>
             <div class="radio-group">
               <label class="radio-opt" [class.active]="fractureFinaleBool">
@@ -353,24 +351,48 @@
               <input type="text" [(ngModel)]="typeCorrection" placeholder="ex: Fracture de Pouteau-Colles">
             </div>
             <div class="form-group">
-              <label>{{ 'ANALYSES.LOCALIZATION' | translate }}</label>
+              <label>Localisation</label>
               <input type="text" [(ngModel)]="localisationCorrection" placeholder="ex: Poignet droit">
             </div>
           </div>
+
+          <div class="form-group">
+            <label>Observations médicales</label>
+            <textarea [(ngModel)]="observations" rows="3"
+                      placeholder="Ajoutez vos observations, recommandations, traitement suggéré..."></textarea>
+          </div>
+
+          <div class="val-actions">
+            <button class="btn-secondary" (click)="backToResults()">← Retour</button>
+            <button class="btn-primary" (click)="submitValidation()" [disabled]="saving">
+              {{ saving ? 'Enregistrement...' : '✓ Valider et générer le rapport' }}
+            </button>
+          </div>
         </ng-container>
 
-        <div class="form-group">
-          <label>{{ 'ANALYSES.OBSERVATIONS' | translate }}</label>
-          <textarea [(ngModel)]="observations" rows="4"
-                    placeholder="Ajoutez vos observations, recommandations, traitement suggéré..."></textarea>
+        <!-- Si rien sélectionné -->
+        <div *ngIf="decision !== 'confirme' && decision !== 'rejete'" class="val-hint">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          Sélectionnez une décision ci-dessus
         </div>
 
-        <div class="val-actions">
-          <button class="btn-secondary" (click)="backToResults()">← Retour</button>
-          <button class="btn-primary" (click)="submitValidation()" [disabled]="saving">
-            {{ saving ? 'Enregistrement...' : '✓ Valider et générer le rapport' }}
-          </button>
+        <!-- Confirmation rejet -->
+        <div *ngIf="decision === 'rejete'" class="reject-confirm-box">
+          <div class="rcb-icon">⚠️</div>
+          <div class="rcb-title">Êtes-vous sûr de vouloir rejeter cette analyse ?</div>
+          <div class="rcb-sub">Cette action marquera l'examen comme non concluant. Elle est irréversible.</div>
+          <div class="rcb-actions">
+            <button class="btn-secondary" (click)="cancelReject()">← Annuler</button>
+            <button class="btn-danger-confirm" (click)="confirmReject()" [disabled]="saving">
+              {{ saving ? 'Rejet en cours...' : 'Oui, rejeter l\'analyse' }}
+            </button>
+          </div>
         </div>
+
       </div>
     </div>
   </ng-container>
@@ -435,4 +457,26 @@
     </div>
   </ng-container>
 
+</div>
+<!-- -- ZOOM LIGHTBOX ------------------------------------------------------ -->
+<div class="lightbox-overlay" *ngIf="zoomSrc" (click)="closeZoom()">
+  <div class="lightbox-container" (click)="$event.stopPropagation()">
+    <div class="lightbox-header">
+      <span class="lightbox-title">{{ zoomTitle }}</span>
+      <button class="lightbox-close" (click)="closeZoom()">?</button>
+    </div>
+    <div class="lightbox-body" [class.zoomed]="zoomLevel > 1"
+         (wheel)="onWheel($event)">
+      <img [src]="zoomSrc" alt="Zoom"
+           [style.transform]="'scale(' + zoomLevel + ')'"
+           [style.cursor]="zoomLevel > 1 ? 'grab' : 'zoom-in'"
+           (click)="toggleZoom()">
+    </div>
+    <div class="lightbox-footer">
+      <button (click)="zoomOut()" [disabled]="zoomLevel <= 1">-</button>
+      <span>{{ (zoomLevel * 100) | number:'1.0-0' }}%</span>
+      <button (click)="zoomIn()">+</button>
+      <button class="reset-btn" (click)="resetZoom()">? Reset</button>
+    </div>
+  </div>
 </div>
