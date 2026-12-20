@@ -1,0 +1,159 @@
+<app-sidebar></app-sidebar>
+<app-topbar></app-topbar>
+
+<div class="main-content">
+
+  <div class="page-header">
+    <div>
+      <h1>{{ 'HISTORIQUE.TITLE' | translate }}</h1>
+      <p>{{ examens.length }} {{ examens.length > 1 ? 'examens' : 'examen' }} au total</p>
+    </div>
+    <a routerLink="/analyses" class="btn-primary">+ {{ 'ANALYSES.TITLE' | translate }}</a>
+  </div>
+
+  <!-- Filtres -->
+  <div class="filters-bar">
+    <div class="search-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input type="text" [placeholder]="'HISTORIQUE.SEARCH' | translate"
+             [(ngModel)]="search" (input)="applyFilters()">
+    </div>
+    <select class="filter-select" [(ngModel)]="filterStatut" (change)="applyFilters()">
+      <option value="">{{ 'HISTORIQUE.FILTER_ALL' | translate }}</option>
+      <option value="en_attente">{{ 'HISTORIQUE.FILTER_PENDING' | translate }}</option>
+      <option value="en_validation">{{ 'HISTORIQUE.FILTER_VALIDATED' | translate }}</option>
+      <option value="valide">{{ 'HISTORIQUE.FILTER_VALIDATED' | translate }}</option>
+      <option value="rejete">{{ 'HISTORIQUE.FILTER_REJECTED' | translate }}</option>
+    </select>
+    <button class="btn-danger" *ngIf="selectedIds.size > 0" (click)="deleteSelected()">
+      🗑️ {{ 'PATIENTS.DELETE' | translate }} ({{ selectedIds.size }})
+    </button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-state" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>{{ 'COMMON.LOADING' | translate }}...</p>
+  </div>
+
+  <!-- Vide -->
+  <div class="empty-state" *ngIf="!loading && filtered.length === 0">
+    <div class="empty-icon">🩻</div>
+    <h3>{{ 'COMMON.NO_DATA' | translate }}</h3>
+    <p *ngIf="search || filterStatut">Modifiez vos filtres</p>
+    <p *ngIf="!search && !filterStatut">Lancez votre première analyse IA</p>
+    <a routerLink="/analyses" class="btn-primary" *ngIf="!search && !filterStatut">
+      {{ 'ANALYSES.START_ANALYSIS' | translate }}
+    </a>
+  </div>
+
+  <!-- Table -->
+  <div class="table-wrap" *ngIf="!loading && filtered.length > 0">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 40px;">
+            <input type="checkbox" [checked]="allSelected" (change)="toggleSelectAll()" 
+                   style="cursor: pointer; width: 18px; height: 18px;">
+          </th>
+          <th>{{ 'HISTORIQUE.PATIENT' | translate }}</th>
+          <th>{{ 'HISTORIQUE.BODY_PART' | translate }}</th>
+          <th>{{ 'HISTORIQUE.DATE' | translate }}</th>
+          <th>{{ 'HISTORIQUE.STATUS' | translate }}</th>
+          <th>{{ 'PATIENTS.ACTIONS' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let e of filtered" [class.selected-row]="isSelected(e.id!)">
+          <td (click)="$event.stopPropagation()">
+            <input type="checkbox" [checked]="isSelected(e.id!)" 
+                   (change)="toggleSelection(e.id!)"
+                   style="cursor: pointer; width: 18px; height: 18px;">
+          </td>
+          <td class="clickable-row" (click)="viewExamen(e)">
+            <div class="patient-cell">
+              <div class="mini-avatar">{{ (e.patient_name || '?')[0] }}</div>
+              <span>{{ e.patient_name || '—' }}</span>
+            </div>
+          </td>
+          <td class="clickable-row" (click)="viewExamen(e)">
+            <span class="partie">{{ e.partie_corps || '—' }}</span>
+            <span class="urgent-tag" *ngIf="e.urgent">🔴 Urgent</span>
+          </td>
+          <td class="date-cell clickable-row" (click)="viewExamen(e)">{{ formatDate(e.date_examen) }}</td>
+          <td class="clickable-row" (click)="viewExamen(e)">
+            <span [class]="badgeClass(e.statut)">{{ statusLabels[e.statut || ''] || e.statut }}</span>
+          </td>
+          <td>
+            <div class="actions-cell" (click)="$event.stopPropagation()">
+              <button class="btn-icon" (click)="openEditModal(e)" [title]="'PATIENTS.EDIT' | translate">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+              </button>
+              <button class="btn-icon btn-danger" (click)="deleteExamen(e)" [title]="'PATIENTS.DELETE' | translate">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+              </button>
+              <button class="btn-pdf-sm" *ngIf="e.statut === 'valide' || e.statut === 'rejete'"
+                      (click)="downloadPDF(e)" title="Télécharger PDF">
+                📄 PDF
+              </button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Modal Modification -->
+  <div class="modal-overlay" *ngIf="showEditModal" (click)="closeEditModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ 'PATIENTS.EDIT' | translate }}</h3>
+        <button class="btn-close" (click)="closeEditModal()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      
+      <div class="modal-body">
+        <div class="form-group">
+          <label>{{ 'HISTORIQUE.BODY_PART' | translate }}</label>
+          <input type="text" [(ngModel)]="editForm.partie_corps" placeholder="Ex: Poignet">
+        </div>
+        
+        <div class="form-group">
+          <label>{{ 'ANALYSES.EXAM_DATE' | translate }}</label>
+          <input type="date" [(ngModel)]="editForm.date_examen">
+        </div>
+        
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" [(ngModel)]="editForm.urgent">
+            <span>{{ 'ANALYSES.PRIORITY_URGENT' | translate }}</span>
+          </label>
+        </div>
+        
+        <div class="form-group">
+          <label>{{ 'ANALYSES.OBSERVATIONS' | translate }}</label>
+          <textarea [(ngModel)]="editForm.observations" rows="3" 
+                    [placeholder]="'ANALYSES.OBSERVATIONS_PLACEHOLDER' | translate"></textarea>
+        </div>
+      </div>
+      
+      <div class="modal-footer">
+        <button class="btn-secondary" (click)="closeEditModal()">{{ 'COMMON.CANCEL' | translate }}</button>
+        <button class="btn-primary" (click)="saveEdit()">{{ 'COMMON.SAVE' | translate }}</button>
+      </div>
+    </div>
+  </div>
+
+</div>

@@ -1,0 +1,86 @@
+<app-admin-sidebar></app-admin-sidebar>
+
+<div class="main-content">
+
+  <div class="page-header">
+    <h1>Tableau de bord administrateur</h1>
+    <p>Vue globale de la plateforme FractureAI</p>
+  </div>
+
+  <div class="loading-state" *ngIf="loading">
+    <div class="spinner"></div><p>Chargement...</p>
+  </div>
+
+  <ng-container *ngIf="!loading && stats">
+
+    <!-- Cartes stats principales -->
+    <div class="stats-grid">
+      <div class="stat-card blue">
+        <div class="stat-icon">👨‍⚕️</div>
+        <div class="stat-value">{{ stats.total_medecins }}</div>
+        <div class="stat-label">Médecins inscrits</div>
+        <div class="stat-sub">{{ stats.medecins_actifs }} actifs · {{ stats.medecins_inactifs }} inactifs</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-icon">👤</div>
+        <div class="stat-value">{{ stats.total_patients }}</div>
+        <div class="stat-label">Patients enregistrés</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-icon">🩻</div>
+        <div class="stat-value">{{ stats.total_examens }}</div>
+        <div class="stat-label">Examens réalisés</div>
+        <div class="stat-sub">{{ stats.examens_attente }} en attente</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-icon">🦴</div>
+        <div class="stat-value">{{ stats.fractures_detectees }}</div>
+        <div class="stat-label">Fractures détectées</div>
+      </div>
+    </div>
+
+    <!-- Taux IA -->
+    <div class="rates-card">
+      <h3>Taux de validation des résultats IA par les médecins</h3>
+      <div class="rates-grid">
+        <div class="rate-item">
+          <div class="rate-label">✅ Confirmés</div>
+          <div class="rate-bar-wrap">
+            <div class="rate-bar green" [style.width.%]="stats.taux_confirmation"></div>
+          </div>
+          <div class="rate-value">{{ stats.taux_confirmation }}%</div>
+        </div>
+        <div class="rate-item">
+          <div class="rate-label">✏️ Corrigés</div>
+          <div class="rate-bar-wrap">
+            <div class="rate-bar orange" [style.width.%]="stats.taux_correction"></div>
+          </div>
+          <div class="rate-value">{{ stats.taux_correction }}%</div>
+        </div>
+        <div class="rate-item">
+          <div class="rate-label">❌ Rejetés</div>
+          <div class="rate-bar-wrap">
+            <div class="rate-bar red" [style.width.%]="stats.taux_rejet"></div>
+          </div>
+          <div class="rate-value">{{ stats.taux_rejet }}%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Derniers logs -->
+    <div class="logs-card">
+      <div class="card-header">
+        <h3>Dernières activités</h3>
+        <a routerLink="/admin/logs" class="see-all">Voir tout →</a>
+      </div>
+      <div class="logs-list">
+        <div class="log-item" *ngFor="let log of logs">
+          <div class="log-action">{{ getActionLabel(log.action) }}</div>
+          <div class="log-date">{{ formatDate(log.created_at) }}</div>
+        </div>
+        <div class="empty-logs" *ngIf="logs.length === 0">Aucune activité enregistrée</div>
+      </div>
+    </div>
+
+  </ng-container>
+</div>

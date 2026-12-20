@@ -1,14 +1,17 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { CustomTranslatePipe } from '../pipes/translate.pipe';
 import { AuthService } from '../services/auth.service';
+import { UserProfileService } from '../services/user-profile.service';
 import { SidebarComponent } from '../shared/sidebar/sidebar';
+import { TopbarComponent } from '../shared/topbar/topbar';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, SidebarComponent],
+  imports: [CommonModule, FormsModule, CustomTranslatePipe, SidebarComponent, TopbarComponent],
   templateUrl: './profile.html',
   styleUrls: ['./profile.scss']
 })
@@ -33,7 +36,9 @@ export class ProfileComponent implements OnInit {
 
   constructor(
     private router: Router,
-    private authService: AuthService
+    private authService: AuthService,
+    private userProfileService: UserProfileService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit() {
@@ -74,13 +79,62 @@ export class ProfileComponent implements OnInit {
 
   onPhotoChange(event: any) {
     const file = event.target.files[0];
+    
+    console.log('📸 onPhotoChange appelé', {
+      file: file ? file.name : 'null',
+      size: file ? file.size : 0,
+      type: file ? file.type : 'unknown'
+    });
+    
     if (file) {
+      // Vérifier la taille du fichier (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        alert('La photo est trop grande. Taille maximum : 5MB');
+        return;
+      }
+
+      // Vérifier le type de fichier
+      if (!file.type.startsWith('image/')) {
+        alert('Veuillez sélectionner une image valide');
+        return;
+      }
+
+      console.log('✅ Validation OK, lecture du fichier...');
+      
       const reader = new FileReader();
       reader.onload = (e: any) => {
-        this.photoPreview = e.target.result;
-        this.profile.photo = e.target.result;
+        const base64 = e.target.result;
+        
+        console.log('✅ Fichier lu avec succès!', {
+          base64Length: base64.length,
+          preview: base64.substring(0, 50) + '...'
+        });
+        
+        this.photoPreview = base64;
+        this.profile.photo = base64;
+        
+        console.log('✅ photoPreview et profile.photo mis à jour');
+        console.log('photoPreview:', this.photoPreview ? this.photoPreview.substring(0, 50) + '...' : 'null');
+        
+        // Activer automatiquement le mode édition si pas déjà actif
+        if (!this.editMode) {
+          this.editMode = true;
+          console.log('✅ Mode édition activé');
+        }
+        
+        // FORCER la détection des changements Angular
+        this.cdr.detectChanges();
+        console.log('✅ Détection des changements forcée');
       };
+      
+      reader.onerror = (error) => {
+        console.error('❌ Erreur lecture fichier:', error);
+        alert('Erreur lors de la lecture du fichier');
+      };
+      
       reader.readAsDataURL(file);
+    } else {
+      console.log('❌ Aucun fichier sélectionné');
     }
   }
 
@@ -97,9 +151,28 @@ export class ProfileComponent implements OnInit {
     if (this.profile.rpps) profileData.rpps = this.profile.rpps;
     if (this.profile.photo) profileData.photo = this.profile.photo;
 
+    console.log('Envoi des données:', {
+      ...profileData,
+      photo: profileData.photo ? `base64 (${profileData.photo.length} chars)` : null
+    });
+
     // Sauvegarder le profil
     this.authService.updateProfile(this.userId, profileData).subscribe({
-      next: () => {
+      next: (response) => {
+        console.log('Réponse backend:', response);
+        
+        // Mettre à jour le service partagé pour notifier la topbar
+        const nameParts = this.profile.fullName.split(' ');
+        const firstName = nameParts[0] || '';
+        const lastName = nameParts.slice(1).join(' ') || '';
+        
+        this.userProfileService.updateProfile({
+          firstName,
+          lastName,
+          speciality: this.profile.speciality,
+          photo: this.profile.photo
+        });
+        
         // Gérer le changement de mot de passe si nécessaire
         if (this.newPassword) {
           if (!this.currentPassword) {
@@ -125,18 +198,20 @@ export class ProfileComponent implements OnInit {
               this.loadProfile();
             },
             error: (err) => {
+              console.error('Erreur changement mot de passe:', err);
               alert(err.error?.detail || 'Erreur lors du changement de mot de passe');
             }
           });
         } else {
           alert('Profil mis à jour avec succès !');
           this.editMode = false;
-          this.loadProfile();
+          // NE PAS recharger le profil ici, car on vient de le sauvegarder !
+          // this.loadProfile();
         }
       },
       error: (err) => {
-        console.error('Erreur mise à jour:', err);
-        alert('Erreur lors de la mise à jour du profil');
+        console.error('Erreur mise à jour profil:', err);
+        alert('Erreur lors de la mise à jour du profil: ' + (err.error?.detail || err.message));
       }
     });
   }

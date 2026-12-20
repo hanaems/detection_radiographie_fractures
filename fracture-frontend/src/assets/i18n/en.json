@@ -1,0 +1,172 @@
+{
+  "SIDEBAR": {
+    "BRAND": "FractureAI",
+    "SUBTITLE": "AI Detection",
+    "DASHBOARD": "Dashboard",
+    "PATIENTS": "Patients",
+    "ANALYSES": "AI Analyses",
+    "HISTORIQUE": "History",
+    "ASSISTANT": "AI Assistant",
+    "ASSISTANT_BADGE": "New",
+    "TOOLS": "Tools",
+    "STATISTICS": "Statistics",
+    "DOCUMENTATION": "Documentation",
+    "PROFILE": "My Profile",
+    "SETTINGS": "Settings",
+    "LOGOUT": "Logout"
+  },
+  "SETTINGS": {
+    "TITLE": "Settings",
+    "SUBTITLE": "Manage your preferences and customize your experience",
+    "APPEARANCE": "Appearance",
+    "LANGUAGE": "Language",
+    "PREFERENCES": "Preferences",
+    "SECURITY": "Security",
+    "PROFILE": "Profile",
+    "THEME": {
+      "TITLE": "Theme",
+      "LIGHT": "Light",
+      "LIGHT_DESC": "Light theme",
+      "DARK": "Dark",
+      "DARK_DESC": "Dark theme",
+      "SYSTEM": "System",
+      "SYSTEM_DESC": "Follow system"
+    },
+    "LANG": {
+      "TITLE": "Choose the interface language",
+      "FRENCH": "Français",
+      "ENGLISH": "English"
+    },
+    "PREFS": {
+      "DATE_FORMAT": "Date format",
+      "NOTIFICATIONS": "Notifications",
+      "NOTIF_ENABLE": "Enable notifications",
+      "NOTIF_ENABLE_DESC": "Receive notifications in the application",
+      "NOTIF_ANALYSIS": "New analyses",
+      "NOTIF_ANALYSIS_DESC": "Be notified of new analyses",
+      "NOTIF_APPOINTMENTS": "Appointments",
+      "NOTIF_APPOINTMENTS_DESC": "Be notified of upcoming appointments",
+      "DISPLAY": "Display",
+      "COMPACT_MODE": "Compact mode",
+      "COMPACT_MODE_DESC": "Reduce spacing in lists",
+      "SHOW_AVATARS": "Show avatars",
+      "SHOW_AVATARS_DESC": "Display profile pictures"
+    },
+    "SEC": {
+      "TITLE": "Manage your account security",
+      "CHANGE_PASSWORD": "Change password",
+      "CURRENT_PASSWORD": "Current password",
+      "NEW_PASSWORD": "New password",
+      "CONFIRM_PASSWORD": "Confirm new password",
+      "MIN_CHARS": "Minimum 8 characters",
+      "BTN_CHANGE": "Change password",
+      "SAVING": "Saving..."
+    },
+    "PROF": {
+      "TITLE": "Manage your personal information",
+      "CHANGE_PHOTO": "Change photo",
+      "FIRST_NAME": "First name",
+      "LAST_NAME": "Last name",
+      "EMAIL": "Email",
+      "PHONE": "Phone",
+      "SPECIALTY": "Specialty",
+      "SPECIALTY_PLACEHOLDER": "E.g.: Radiology, Traumatology...",
+      "BTN_SAVE": "Save"
+    },
+    "MESSAGES": {
+      "THEME_SUCCESS": "Theme applied successfully",
+      "LANG_SUCCESS": "Language updated successfully",
+      "LANG_SUCCESS_EN": "Language updated successfully",
+      "PREF_SUCCESS": "Preference updated",
+      "PASSWORD_MISMATCH": "Passwords do not match",
+      "PASSWORD_TOO_SHORT": "Password must contain at least 8 characters",
+      "PASSWORD_SUCCESS": "Password changed successfully",
+      "PROFILE_SUCCESS": "Profile updated successfully"
+    }
+  },
+  "DASHBOARD": {
+    "TITLE": "Dashboard",
+    "SUBTITLE": "Overview of activity and statistics",
+    "viewAll": "View all",
+    "stats": {
+      "patients": "Registered patients",
+      "patientsChange": "+12 this month",
+      "fractures": "Treated fractures",
+      "fracturesChange": "+8 this week",
+      "appointments": "Appointments",
+      "thisWeek": "This week",
+      "followUps": "Ongoing follow-ups",
+      "inTreatment": "In treatment"
+    },
+    "recentPatients": {
+      "title": "Recent patients",
+      "patient": "Patient",
+      "age": "Age",
+      "lastVisit": "Last visit",
+      "status": "Status"
+    },
+    "upcomingAppointments": {
+      "title": "Upcoming appointments",
+      "patient": "Patient",
+      "date": "Date",
+      "time": "Time",
+      "type": "Type"
+    }
+  },
+  "PATIENTS": {
+    "TITLE": "Patients",
+    "SUBTITLE": "Patient records management"
+  },
+  "ANALYSES": {
+    "TITLE": "AI Analyses",
+    "SUBTITLE": "Automatic fracture detection"
+  },
+  "HISTORIQUE": {
+    "TITLE": "History",
+    "SUBTITLE": "History of exams and analyses"
+  },
+  "ASSISTANT": {
+    "TITLE": "AI Assistant",
+    "SUBTITLE": "Ask your medical questions"
+  },
+  "PROFILE": {
+    "TITLE": "My Profile",
+    "SUBTITLE": "Manage your personal information"
+  },
+  "COMMON": {
+    "SAVE": "Save",
+    "CANCEL": "Cancel",
+    "DELETE": "Delete",
+    "EDIT": "Edit",
+    "CLOSE": "Close",
+    "BACK": "Back",
+    "NEXT": "Next",
+    "PREVIOUS": "Previous",
+    "SEARCH": "Search",
+    "LOADING": "Loading...",
+    "NO_DATA": "No data",
+    "ERROR": "Error",
+    "SUCCESS": "Success"
+  },
+  "TOPBAR": {
+    "SEARCH_PLACEHOLDER": "Search patients, exams...",
+    "SEARCH_LOADING": "Searching...",
+    "NO_RESULTS": "No results found",
+    "THEME_LIGHT": "Switch to dark mode",
+    "THEME_DARK": "Switch to light mode",
+    "LANG_SWITCH": "Passer en français",
+    "USER_PROFILE": "My profile",
+    "LOGOUT": "Logout",
+    "PATIENT_MALE": "Male patient",
+    "PATIENT_FEMALE": "Female patient",
+    "EXAM_RADIO": "Radiological exam",
+    "PATIENT_UNKNOWN": "Unknown patient",
+    "STATUS": {
+      "EN_ATTENTE": "Pending",
+      "EN_ANALYSE": "In progress",
+      "EN_VALIDATION": "To validate",
+      "VALIDE": "Validated",
+      "REJETE": "Rejected"
+    }
+  }
+}

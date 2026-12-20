@@ -1,0 +1,482 @@
+<app-sidebar></app-sidebar>
+<app-topbar></app-topbar>
+
+<div class="main-content">
+
+  <!-- ══ ÉTAPE 1 : Formulaire ══════════════════════════════════════════════ -->
+  <ng-container *ngIf="step === 'form'">
+    <div class="page-header">
+      <div>
+        <h1>{{ 'ANALYSES.TITLE' | translate }}</h1>
+        <p>{{ 'ANALYSES.SUBTITLE' | translate }}</p>
+      </div>
+    </div>
+
+    <div class="form-layout">
+
+      <!-- Colonne gauche : infos -->
+      <div class="form-card">
+        <div class="card-title">
+          <span class="step-badge">1</span> {{ 'ANALYSES.STEP1' | translate }}
+        </div>
+
+        <!-- Choix patient -->
+        <div class="form-group">
+          <label>{{ 'ANALYSES.PATIENT' | translate }} *</label>
+          <select [(ngModel)]="selectedPatientId" (change)="onPatientChange()" name="patient">
+            <option [ngValue]="null">{{ 'ANALYSES.PATIENT_SELECT' | translate }}</option>
+            <option *ngFor="let p of patients" [ngValue]="p.id">
+              {{ p.first_name }} {{ p.last_name }}
+              <ng-container *ngIf="p.date_naissance"> · {{ getAge(p.date_naissance) }}</ng-container>
+            </option>
+          </select>
+        </div>
+
+        <!-- Info patient sélectionné -->
+        <div class="patient-preview" *ngIf="selectedPatient">
+          <div class="patient-avatar">{{ selectedPatient.first_name[0] }}{{ selectedPatient.last_name[0] }}</div>
+          <div>
+            <div class="patient-name">{{ selectedPatient.first_name }} {{ selectedPatient.last_name }}</div>
+            <div class="patient-meta">
+              <span *ngIf="selectedPatient.date_naissance">{{ getAge(selectedPatient.date_naissance) }}</span>
+              <span *ngIf="selectedPatient.sexe">· {{ selectedPatient.sexe === 'M' ? ('PATIENTS.MALE' | translate) : ('PATIENTS.FEMALE' | translate) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Partie du corps -->
+        <div class="form-group">
+          <label>{{ 'HISTORIQUE.BODY_PART' | translate }}</label>
+          <select [(ngModel)]="partieCorps" name="partie">
+            <option value="">{{ 'ANALYSES.BODY_PART_SELECT' | translate }}</option>
+            <option *ngFor="let p of parties" [value]="p">{{ p }}</option>
+          </select>
+        </div>
+
+        <!-- Date -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>{{ 'ANALYSES.EXAM_DATE' | translate }}</label>
+            <input type="date" [(ngModel)]="dateExamen" name="date">
+          </div>
+          <div class="form-group urgent-group">
+            <label>{{ 'ANALYSES.PRIORITY' | translate }}</label>
+            <label class="toggle-label">
+              <input type="checkbox" [(ngModel)]="urgent" name="urgent">
+              <span class="toggle"></span>
+              <span [class]="urgent ? 'urgent-on' : 'urgent-off'">
+                {{ urgent ? '🔴 ' + ('ANALYSES.PRIORITY_URGENT' | translate) : '🟢 ' + ('ANALYSES.PRIORITY_NORMAL' | translate) }}
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Colonne droite : upload -->
+      <div class="form-card">
+        <div class="card-title">
+          <span class="step-badge">2</span> {{ 'ANALYSES.STEP2' | translate }}
+        </div>
+
+        <div class="upload-zone"
+             [class.has-image]="imagePreview"
+             (click)="!imagePreview && fileInput.click()"
+             (drop)="onDrop($event)"
+             (dragover)="onDragOver($event)">
+
+          <ng-container *ngIf="!imagePreview">
+            <div class="upload-icon">🩻</div>
+            <p class="upload-title">{{ 'ANALYSES.UPLOAD_HINT' | translate }}</p>
+            <p class="upload-hint">{{ 'ANALYSES.UPLOAD_FORMATS' | translate }}</p>
+            <button class="btn-upload" (click)="fileInput.click()">{{ 'ANALYSES.CHOOSE_FILE' | translate }}</button>
+          </ng-container>
+
+          <ng-container *ngIf="imagePreview">
+            <img [src]="imagePreview" [alt]="'ANALYSES.RADIOGRAPHY' | translate">
+            <div class="image-overlay">
+              <button class="btn-change" (click)="fileInput.click()">{{ 'ANALYSES.CHANGE_IMAGE' | translate }}</button>
+            </div>
+          </ng-container>
+        </div>
+
+        <input #fileInput type="file" accept="image/*" style="display:none" (change)="onFileSelected($event)">
+
+        <button class="btn-analyze" [disabled]="!canAnalyze()" (click)="startAnalysis()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          {{ 'ANALYSES.START_ANALYSIS' | translate }}
+        </button>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══ ÉTAPE 2 : Analyse en cours ════════════════════════════════════════ -->
+  <ng-container *ngIf="step === 'analyzing'">
+    <div class="analyzing-screen">
+      <div class="analyzing-card">
+        <div class="pulse-ring"></div>
+        <div class="analyzing-icon">🦴</div>
+        <h2>{{ 'ANALYSES.ANALYZING' | translate }}</h2>
+        <p>EfficientNet et YOLOv8 {{ 'ANALYSES.AI_ANALYZING' | translate }}</p>
+        <div class="progress-steps">
+          <div class="progress-step done">
+            <span class="dot"></span> {{ 'ANALYSES.EXAM_CREATED' | translate }}
+          </div>
+          <div class="progress-step active">
+            <span class="dot spinning"></span> {{ 'ANALYSES.AI_ANALYZING' | translate }}
+          </div>
+          <div class="progress-step">
+            <span class="dot"></span> {{ 'ANALYSES.RESULTS' | translate }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══ ÉTAPE 3 : Résultats ════════════════════════════════════════════════ -->
+  <ng-container *ngIf="step === 'results' && aiResult">
+    <div class="page-header">
+      <div>
+        <h1>{{ 'ANALYSES.ANALYSIS_RESULTS' | translate }}</h1>
+        <p>{{ 'ANALYSES.PATIENT' | translate }} : {{ selectedPatient?.first_name }} {{ selectedPatient?.last_name }} · {{ partieCorps }}</p>
+      </div>
+      <button class="btn-primary" (click)="goToValidation()">
+        {{ 'ANALYSES.VALIDATE_RESULT' | translate }} →
+      </button>
+    </div>
+
+    <!-- Bannière accord / désaccord -->
+    <div class="banner"
+         [class.banner-red]="aiResult.efficientnet.prediction === 'Fracture' && (aiResult.agreement || aiResult.yolo.nb_detections > 0)"
+         [class.banner-green]="aiResult.efficientnet.prediction !== 'Fracture' && aiResult.yolo.nb_detections === 0"
+         [class.banner-orange]="aiResult.efficientnet.prediction !== 'Fracture' && aiResult.yolo.nb_detections > 0">
+      <span class="banner-icon">
+        {{ (aiResult.efficientnet.prediction !== 'Fracture' && aiResult.yolo.nb_detections > 0) ? '⚠️' :
+           aiResult.efficientnet.prediction === 'Fracture' ? '🚨' : '✅' }}
+      </span>
+      <div>
+        <div class="banner-title">
+          {{ (aiResult.efficientnet.prediction !== 'Fracture' && aiResult.yolo.nb_detections > 0) ?
+             ('ANALYSES.PERTURBATION' | translate) :
+             aiResult.efficientnet.prediction === 'Fracture' ? ('ANALYSES.FRACTURE_DETECTED' | translate) : ('ANALYSES.NO_FRACTURE' | translate) }}
+        </div>
+        <div class="banner-sub">
+          {{ 'ANALYSES.CONFIDENCE' | translate }} : {{ aiResult.efficientnet.confidence }}% ·
+          {{ aiResult.yolo.nb_detections || 0 }} zone(s) localisée(s)
+        </div>
+      </div>
+    </div>
+
+    <div class="results-grid">
+
+      <!-- Image originale -->
+      <div class="result-card">
+        <div class="result-card-title">📸 Image originale</div>
+        <div class="img-box zoomable" (click)="openZoom(imageOriginale, 'Image originale')"><img [src]="imageOriginale" alt="Originale"><div class="zoom-hint">?? Agrandir</div></div>
+      </div>
+
+      <!-- Grad-CAM -->
+      <div class="result-card">
+        <div class="result-card-title">🔥 EfficientNet + Grad-CAM</div>
+        <div class="img-box zoomable" (click)="openZoom(imageGradcam, 'Grad-CAM')"><img [src]="imageGradcam" alt="Grad-CAM"><div class="zoom-hint">?? Agrandir</div></div>
+        <div style="margin-top:10px;padding:8px 12px;background:rgba(239,68,68,.08);
+                    border:1px solid rgba(239,68,68,.2);border-radius:8px;
+                    font-size:12px;color:#94a3b8;">
+          🔴 Rouge = zones où EfficientNet a focalisé pour détecter la fracture
+        </div>
+      </div>
+
+      <!-- Image annotée YOLO -->
+      <div class="result-card">
+        <div class="result-card-title">🎯 Localisation YOLO</div>
+        <div class="img-box zoomable" (click)="openZoom(imageAnnotee, 'YOLO')"><img [src]="imageAnnotee" alt="Annot�e"><div class="zoom-hint">?? Agrandir</div></div>
+      </div>
+
+      <!-- Métriques -->
+      <div class="result-card metrics-card">
+        <div class="result-card-title">📊 Métriques</div>
+
+        <div class="metric-block">
+          <div class="metric-label">Verdict global</div>
+          <div class="metric-value" [class.red]="aiResult.efficientnet.prediction === 'Fracture'"
+                                    [class.green]="aiResult.efficientnet.prediction !== 'Fracture'">
+            {{ aiResult.efficientnet.prediction === 'Fracture' ? 'Fracture' : 'Normal' }}
+          </div>
+        </div>
+
+        <div class="metric-block">
+          <div class="metric-label">{{ 'ANALYSES.CONFIDENCE' | translate }}</div>
+          <div class="metric-value">{{ aiResult.efficientnet.confidence }}%</div>
+          <div class="bar-wrap">
+            <div class="bar-fill" [style.width.%]="aiResult.efficientnet.confidence"
+                 [class.bar-red]="aiResult.efficientnet.prediction === 'Fracture'"
+                 [class.bar-green]="aiResult.efficientnet.prediction !== 'Fracture'"></div>
+          </div>
+        </div>
+
+        <div class="detections-list" *ngIf="aiResult.yolo.zones?.length > 0">
+          <div class="metric-label" style="margin-bottom:8px;">Zones détectées</div>
+          <div class="detection-item" *ngFor="let z of aiResult.yolo.zones">
+            <span class="det-dot" [style.background]="z.color"></span>
+            <span class="det-label">{{ z.label }}</span>
+            <span class="det-conf">{{ z.confidence }}%</span>
+          </div>
+        </div>
+
+        <div class="no-detection" *ngIf="aiResult.yolo.zones?.length === 0">
+          Aucune zone localisée par YOLO
+        </div>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button class="btn-secondary" (click)="reset()">← Nouvelle analyse</button>
+      <div style="display: flex; gap: 12px;">
+        <button class="btn-recommendations" (click)="showRecommendationsModal()" *ngIf="ragRecommendations">
+          📋 Voir les recommandations
+        </button>
+        <button class="btn-assistant" (click)="chatWithAssistant()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            <circle cx="9" cy="10" r="1"></circle>
+            <circle cx="12" cy="10" r="1"></circle>
+            <circle cx="15" cy="10" r="1"></circle>
+          </svg>
+          Discuter avec l'assistant IA
+        </button>
+        <button class="btn-primary" (click)="goToValidation()">Valider le résultat →</button>
+      </div>
+    </div>
+
+    <!-- Modal Recommandations -->
+    <div class="modal-overlay" *ngIf="showRecommendationsPopup" (click)="closeRecommendationsModal()">
+      <div class="modal-content" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h2>📋 Recommandations de traitement</h2>
+          <button class="btn-close" (click)="closeRecommendationsModal()">×</button>
+        </div>
+        <div class="modal-body">
+          <p class="modal-subtitle">Protocoles basés sur la littérature médicale</p>
+          <div class="recommendations-content">
+            <pre>{{ ragRecommendations }}</pre>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <label class="checkbox-inline">
+            <input type="checkbox" [(ngModel)]="includeRecommendationsInPDF">
+            <span>{{ 'ANALYSES.INCLUDE_IN_REPORT' | translate }}</span>
+          </label>
+          <button class="btn-secondary" (click)="closeRecommendationsModal()">{{ 'COMMON.CLOSE' | translate }}</button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══ ÉTAPE 4 : Validation ═══════════════════════════════════════════════ -->
+  <ng-container *ngIf="step === 'validation'">
+    <div class="page-header">
+      <div>
+        <h1>Validation médicale</h1>
+        <p>Confirmez ou rejetez le résultat de l'analyse IA</p>
+      </div>
+    </div>
+
+    <div class="validation-layout">
+
+      <!-- Rappel résultat IA -->
+      <div class="recap-card">
+        <div class="recap-title">Résultat IA</div>
+        <div class="recap-row">
+          <span>EfficientNet</span>
+          <strong [class.red]="aiResult.efficientnet.prediction === 'Fracture'"
+                  [class.green]="aiResult.efficientnet.prediction !== 'Fracture'">
+            {{ aiResult.efficientnet.prediction }} ({{ aiResult.efficientnet.confidence }}%)
+          </strong>
+        </div>
+        <div class="recap-row">
+          <span>YOLO — Zones</span>
+          <strong>{{ aiResult.yolo.nb_detections }} détection(s)</strong>
+        </div>
+        <img [src]="imageAnnotee" class="recap-img" alt="Annotée">
+      </div>
+
+      <!-- Formulaire validation -->
+      <div class="val-form-card">
+
+        <!-- Décision : 2 boutons seulement -->
+        <div class="decision-group-2">
+          <div class="decision-card confirm" [class.active]="decision === 'confirme'"
+               (click)="decision='confirme'; fractureFinaleBool=aiResult.efficientnet.prediction==='Fracture'">
+            <div class="dc-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </div>
+            <div class="dc-title">Confirmer</div>
+            <div class="dc-sub">Accepter le résultat IA</div>
+          </div>
+
+          <div class="decision-card reject" [class.active]="decision === 'rejete'"
+               (click)="rejectAndSubmit()">
+            <div class="dc-icon">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </div>
+            <div class="dc-title">Rejeter</div>
+            <div class="dc-sub">Image non concluante</div>
+          </div>
+        </div>
+
+        <!-- Champs uniquement si Confirmer -->
+        <ng-container *ngIf="decision === 'confirme'">
+          <div class="form-group" style="margin-top:20px;">
+            <label>Fracture présente ?</label>
+            <div class="radio-group">
+              <label class="radio-opt" [class.active]="fractureFinaleBool">
+                <input type="radio" [value]="true" [(ngModel)]="fractureFinaleBool"> Oui
+              </label>
+              <label class="radio-opt" [class.active]="!fractureFinaleBool">
+                <input type="radio" [value]="false" [(ngModel)]="fractureFinaleBool"> Non
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row" *ngIf="fractureFinaleBool">
+            <div class="form-group">
+              <label>Type de fracture</label>
+              <input type="text" [(ngModel)]="typeCorrection" placeholder="ex: Fracture de Pouteau-Colles">
+            </div>
+            <div class="form-group">
+              <label>Localisation</label>
+              <input type="text" [(ngModel)]="localisationCorrection" placeholder="ex: Poignet droit">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Observations médicales</label>
+            <textarea [(ngModel)]="observations" rows="3"
+                      placeholder="Ajoutez vos observations, recommandations, traitement suggéré..."></textarea>
+          </div>
+
+          <div class="val-actions">
+            <button class="btn-secondary" (click)="backToResults()">← Retour</button>
+            <button class="btn-primary" (click)="submitValidation()" [disabled]="saving">
+              {{ saving ? 'Enregistrement...' : '✓ Valider et générer le rapport' }}
+            </button>
+          </div>
+        </ng-container>
+
+        <!-- Si rien sélectionné -->
+        <div *ngIf="decision !== 'confirme' && decision !== 'rejete'" class="val-hint">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          Sélectionnez une décision ci-dessus
+        </div>
+
+        <!-- Confirmation rejet -->
+        <div *ngIf="decision === 'rejete'" class="reject-confirm-box">
+          <div class="rcb-icon">⚠️</div>
+          <div class="rcb-title">Êtes-vous sûr de vouloir rejeter cette analyse ?</div>
+          <div class="rcb-sub">Cette action marquera l'examen comme non concluant. Elle est irréversible.</div>
+          <div class="rcb-actions">
+            <button class="btn-secondary" (click)="cancelReject()">← Annuler</button>
+            <button class="btn-danger-confirm" (click)="confirmReject()" [disabled]="saving">
+              {{ saving ? 'Rejet en cours...' : 'Oui, rejeter l\'analyse' }}
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ══ ÉTAPE 5 : Terminé ══════════════════════════════════════════════════ -->
+  <ng-container *ngIf="step === 'done'">
+    <div class="done-screen">
+      <div class="done-card">
+        <div class="done-icon">✅</div>
+        <h2>Analyse complétée</h2>
+        <p>L'examen a été validé et enregistré dans le dossier du patient.</p>
+
+        <div class="done-recap">
+          <div class="done-row">
+            <span>{{ 'ANALYSES.PATIENT' | translate }}</span>
+            <strong>{{ selectedPatient?.first_name }} {{ selectedPatient?.last_name }}</strong>
+          </div>
+          <div class="done-row">
+            <span>Examen</span>
+            <strong>{{ partieCorps || 'Non précisé' }}</strong>
+          </div>
+          <div class="done-row">
+            <span>Décision</span>
+            <strong [class.green]="decision === 'confirme'" [class.orange]="decision === 'corrige'" [class.red]="decision === 'rejete'">
+              {{ decision === 'confirme' ? 'Confirmé' : decision === 'corrige' ? 'Corrigé' : 'Rejeté' }}
+            </strong>
+          </div>
+          <div class="done-row" *ngIf="observations">
+            <span>Observations</span>
+            <strong>{{ observations }}</strong>
+          </div>
+        </div>
+
+        <div class="done-actions">
+          <button class="btn-pdf" (click)="downloadPDF()">
+            📄 Télécharger le rapport PDF
+          </button>
+          
+          <!-- Certificat médical -->
+          <div class="certificat-section">
+            <label class="certificat-checkbox">
+              <input type="checkbox" [(ngModel)]="includeCertificat">
+              <span>+ Certificat médical</span>
+            </label>
+            <input 
+              type="number" 
+              [(ngModel)]="nbJoursArret" 
+              min="1" 
+              max="90"
+              placeholder="Jours"
+              class="nb-jours-input"
+              [disabled]="!includeCertificat"
+              *ngIf="includeCertificat">
+            <span class="jours-label" *ngIf="includeCertificat">jour(s) d'arrêt</span>
+          </div>
+          
+          <button class="btn-primary" (click)="reset()">
+            + Nouvelle analyse
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+</div>
+<!-- -- ZOOM LIGHTBOX ------------------------------------------------------ -->
+<div class="lightbox-overlay" *ngIf="zoomSrc" (click)="closeZoom()">
+  <div class="lightbox-container" (click)="$event.stopPropagation()">
+    <div class="lightbox-header">
+      <span class="lightbox-title">{{ zoomTitle }}</span>
+      <button class="lightbox-close" (click)="closeZoom()">?</button>
+    </div>
+    <div class="lightbox-body" [class.zoomed]="zoomLevel > 1"
+         (wheel)="onWheel($event)">
+      <img [src]="zoomSrc" alt="Zoom"
+           [style.transform]="'scale(' + zoomLevel + ')'"
+           [style.cursor]="zoomLevel > 1 ? 'grab' : 'zoom-in'"
+           (click)="toggleZoom()">
+    </div>
+    <div class="lightbox-footer">
+      <button (click)="zoomOut()" [disabled]="zoomLevel <= 1">-</button>
+      <span>{{ (zoomLevel * 100) | number:'1.0-0' }}%</span>
+      <button (click)="zoomIn()">+</button>
+      <button class="reset-btn" (click)="resetZoom()">? Reset</button>
+    </div>
+  </div>
+</div>

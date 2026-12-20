@@ -1,0 +1,311 @@
+<app-sidebar></app-sidebar>
+
+<div class="main-content">
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1>⚙️ Paramètres</h1>
+      <p>Gérez vos préférences et personnalisez votre expérience</p>
+    </div>
+  </div>
+
+  <!-- Message de succès/erreur -->
+  <div *ngIf="message" class="message" [class.message-success]="messageType === 'success'" [class.message-error]="messageType === 'error'">
+    {{ message }}
+  </div>
+
+  <!-- Layout avec tabs -->
+  <div class="settings-layout">
+    <!-- Sidebar avec tabs -->
+    <div class="settings-sidebar">
+      <div class="settings-tabs">
+        <button class="tab-btn" [class.active]="activeTab === 'appearance'" (click)="activeTab = 'appearance'">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"></circle>
+            <path d="M12 1v6m0 6v6m5.66-13.66l-4.24 4.24m-5.66 5.66L3.52 20.48M23 12h-6m-6 0H1m18.36-5.64l-4.24 4.24m-5.66 5.66l-4.24 4.24"></path>
+          </svg>
+          <span>Apparence</span>
+        </button>
+
+        <button class="tab-btn" [class.active]="activeTab === 'language'" (click)="activeTab = 'language'">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+          <span>Langue</span>
+        </button>
+
+        <button class="tab-btn" [class.active]="activeTab === 'preferences'" (click)="activeTab = 'preferences'">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path>
+          </svg>
+          <span>Préférences</span>
+        </button>
+
+        <button class="tab-btn" [class.active]="activeTab === 'security'" (click)="activeTab = 'security'">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>Sécurité</span>
+        </button>
+
+        <button class="tab-btn" [class.active]="activeTab === 'profile'" (click)="activeTab = 'profile'">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span>Profil</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Contenu des tabs -->
+    <div class="settings-content">
+      
+      <!-- ═══ APPARENCE ═══ -->
+      <div *ngIf="activeTab === 'appearance'" class="tab-panel">
+        <h2>Apparence</h2>
+        <p class="tab-description">Personnalisez le thème de l'application</p>
+
+        <div class="settings-section">
+          <h3>Thème</h3>
+          <div class="theme-options">
+            <div class="theme-card" [class.active]="currentTheme === 'light'" (click)="setTheme('light')">
+              <div class="theme-preview theme-light">
+                <div class="preview-header"></div>
+                <div class="preview-body">
+                  <div class="preview-sidebar"></div>
+                  <div class="preview-content"></div>
+                </div>
+              </div>
+              <div class="theme-info">
+                <span class="theme-name">☀️ Clair</span>
+                <span class="theme-desc">Thème lumineux</span>
+              </div>
+            </div>
+
+            <div class="theme-card" [class.active]="currentTheme === 'dark'" (click)="setTheme('dark')">
+              <div class="theme-preview theme-dark">
+                <div class="preview-header"></div>
+                <div class="preview-body">
+                  <div class="preview-sidebar"></div>
+                  <div class="preview-content"></div>
+                </div>
+              </div>
+              <div class="theme-info">
+                <span class="theme-name">🌙 Sombre</span>
+                <span class="theme-desc">Thème sombre</span>
+              </div>
+            </div>
+
+            <div class="theme-card" [class.active]="currentTheme === 'system'" (click)="setTheme('system')">
+              <div class="theme-preview theme-system">
+                <div class="preview-split">
+                  <div class="preview-half theme-light"></div>
+                  <div class="preview-half theme-dark"></div>
+                </div>
+              </div>
+              <div class="theme-info">
+                <span class="theme-name">💻 Système</span>
+                <span class="theme-desc">Suit le système</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ LANGUE ═══ -->
+      <div *ngIf="activeTab === 'language'" class="tab-panel">
+        <h2>Langue</h2>
+        <p class="tab-description">Choisissez la langue de l'interface</p>
+
+        <div class="settings-section">
+          <div class="language-options">
+            <div class="language-card" [class.active]="currentLanguage === 'fr'" (click)="setLanguage('fr')">
+              <span class="language-flag">🇫🇷</span>
+              <div class="language-info">
+                <span class="language-name">Français</span>
+                <span class="language-desc">French</span>
+              </div>
+            </div>
+
+            <div class="language-card" [class.active]="currentLanguage === 'en'" (click)="setLanguage('en')">
+              <span class="language-flag">🇬🇧</span>
+              <div class="language-info">
+                <span class="language-name">English</span>
+                <span class="language-desc">Anglais</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ PRÉFÉRENCES ═══ -->
+      <div *ngIf="activeTab === 'preferences'" class="tab-panel">
+        <h2>Préférences</h2>
+        <p class="tab-description">Configurez vos préférences d'utilisation</p>
+
+        <div class="settings-section">
+          <h3>Format de date</h3>
+          <select class="form-select" [value]="dateFormat" (change)="updatePreference('dateFormat', $any($event.target).value)">
+            <option value="DD/MM/YYYY">JJ/MM/AAAA (ex: 15/12/2026)</option>
+            <option value="MM/DD/YYYY">MM/JJ/AAAA (ex: 12/15/2026)</option>
+            <option value="YYYY-MM-DD">AAAA-MM-JJ (ex: 2026-12-15)</option>
+          </select>
+        </div>
+
+        <div class="settings-section">
+          <h3>Notifications</h3>
+          
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Activer les notifications</span>
+              <span class="setting-desc">Recevoir des notifications dans l'application</span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" [checked]="notificationsEnabled" (change)="updatePreference('notificationsEnabled', $any($event.target).checked)">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Nouvelles analyses</span>
+              <span class="setting-desc">Être notifié des nouvelles analyses</span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" [checked]="notifyNewAnalysis" (change)="updatePreference('notifyNewAnalysis', $any($event.target).checked)" [disabled]="!notificationsEnabled">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Rendez-vous</span>
+              <span class="setting-desc">Être notifié des prochains rendez-vous</span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" [checked]="notifyAppointments" (change)="updatePreference('notifyAppointments', $any($event.target).checked)" [disabled]="!notificationsEnabled">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>Affichage</h3>
+          
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Mode compact</span>
+              <span class="setting-desc">Réduire l'espacement dans les listes</span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" [checked]="compactMode" (change)="updatePreference('compactMode', $any($event.target).checked)">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Afficher les avatars</span>
+              <span class="setting-desc">Afficher les photos de profil</span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" [checked]="showAvatars" (change)="updatePreference('showAvatars', $any($event.target).checked)">
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ SÉCURITÉ ═══ -->
+      <div *ngIf="activeTab === 'security'" class="tab-panel">
+        <h2>Sécurité</h2>
+        <p class="tab-description">Gérez la sécurité de votre compte</p>
+
+        <div class="settings-section">
+          <h3>Changer le mot de passe</h3>
+          
+          <form (ngSubmit)="changePassword()" class="password-form">
+            <div class="form-group">
+              <label>Mot de passe actuel</label>
+              <input type="password" class="form-input" [(ngModel)]="passwordForm.currentPassword" name="current" required>
+            </div>
+
+            <div class="form-group">
+              <label>Nouveau mot de passe</label>
+              <input type="password" class="form-input" [(ngModel)]="passwordForm.newPassword" name="new" required minlength="8">
+              <small>Minimum 8 caractères</small>
+            </div>
+
+            <div class="form-group">
+              <label>Confirmer le nouveau mot de passe</label>
+              <input type="password" class="form-input" [(ngModel)]="passwordForm.confirmPassword" name="confirm" required>
+            </div>
+
+            <button type="submit" class="btn-primary" [disabled]="saving">
+              <span *ngIf="!saving">Changer le mot de passe</span>
+              <span *ngIf="saving">Enregistrement...</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ═══ PROFIL ═══ -->
+      <div *ngIf="activeTab === 'profile'" class="tab-panel">
+        <h2>Profil</h2>
+        <p class="tab-description">Gérez vos informations personnelles</p>
+
+        <div class="settings-section">
+          <form (ngSubmit)="saveProfile()" class="profile-form">
+            <!-- Avatar -->
+            <div class="avatar-section">
+              <div class="avatar-preview" [style.background-image]="userInfo.avatar ? 'url(' + userInfo.avatar + ')' : 'none'">
+                <span *ngIf="!userInfo.avatar">{{ userInfo.firstName.charAt(0) }}{{ userInfo.lastName.charAt(0) }}</span>
+              </div>
+              <div class="avatar-actions">
+                <input type="file" #avatarInput (change)="onAvatarChange($event)" accept="image/*" style="display: none;">
+                <button type="button" class="btn-secondary" (click)="avatarInput.click()">Changer la photo</button>
+              </div>
+            </div>
+
+            <!-- Infos personnelles -->
+            <div class="form-row">
+              <div class="form-group">
+                <label>Prénom</label>
+                <input type="text" class="form-input" [(ngModel)]="userInfo.firstName" name="firstName" required>
+              </div>
+
+              <div class="form-group">
+                <label>Nom</label>
+                <input type="text" class="form-input" [(ngModel)]="userInfo.lastName" name="lastName" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" class="form-input" [(ngModel)]="userInfo.email" name="email" required>
+            </div>
+
+            <div class="form-group">
+              <label>Téléphone</label>
+              <input type="tel" class="form-input" [(ngModel)]="userInfo.phone" name="phone">
+            </div>
+
+            <div class="form-group">
+              <label>Spécialité</label>
+              <input type="text" class="form-input" [(ngModel)]="userInfo.specialty" name="specialty" placeholder="Ex: Radiologie, Traumatologie...">
+            </div>
+
+            <button type="submit" class="btn-primary" [disabled]="saving">
+              <span *ngIf="!saving">Sauvegarder</span>
+              <span *ngIf="saving">Enregistrement...</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>

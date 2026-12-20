@@ -1,176 +1,279 @@
-<div class="dashboard-layout">
-  <!-- Sidebar Navigation -->
+<div class="app-layout">
   <app-sidebar></app-sidebar>
 
-  <!-- Main Content -->
-  <main class="main-content">
-    <!-- Content Grid -->
-    <div class="content-grid">
-      <!-- Left: Image Viewer -->
-      <div class="image-section">
-        <div class="image-viewer">
-          <div class="image-tools">
-            <button class="tool-btn" title="Plein écran" (click)="toggleFullscreen()" *ngIf="selectedImage">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
-              </svg>
-            </button>
-          </div>
-          
-          <div class="image-container" *ngIf="!selectedImage">
-            <div class="upload-area" (click)="fileInput.click()">
-              <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="17 8 12 3 7 8"></polyline>
-                <line x1="12" y1="3" x2="12" y2="15"></line>
-              </svg>
-              <p>Cliquez pour télécharger une radiographie</p>
-              <span>ou glissez-déposez ici</span>
-            </div>
-            <input
-              type="file"
-              #fileInput
-              (change)="onFileSelected($event)"
-              accept="image/*"
-              style="display: none"
-            />
-          </div>
+  <div class="main-content">
 
-          <div class="image-container" *ngIf="selectedImage && !analysisResult">
-            <img [src]="selectedImage" alt="Radiographie" />
-          </div>
+    <app-topbar></app-topbar>
 
-          <!-- Images après analyse -->
-          <div class="analysis-images" *ngIf="analysisResult">
-            <div class="image-compare">
-              <div class="compare-item">
-                <h4>Image originale</h4>
-                <img [src]="selectedImage" alt="Original" />
-              </div>
-              <div class="compare-item">
-                <h4>Image annotée (YOLO)</h4>
-                <img [src]="analysisResult.annotatedImage" alt="Annotée" />
-              </div>
-            </div>
-          </div>
-
-          <div class="image-controls" *ngIf="selectedImage">
-            <button class="btn-analyze" (click)="analyzeImage()" [disabled]="analyzing">
-              <svg *ngIf="!analyzing" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-              </svg>
-              <span *ngIf="!analyzing">Analyser avec IA</span>
-              <span *ngIf="analyzing">Analyse en cours...</span>
-            </button>
-          </div>
-        </div>
-
-
+    <!-- ── HERO ─────────────────────────────────────────────── -->
+    <div class="hero-section">
+      <div class="hero-left">
+        <h1>Bonjour {{ doctorName }} 👋</h1>
+        <p>Voici un aperçu de votre activité aujourd'hui.</p>
       </div>
-
-      <!-- Right: Analysis Results -->
-      <div class="results-section">
-        <!-- AI Results Card -->
-        <div class="result-card ai-results" *ngIf="analysisResult">
-          <div class="result-header">
-            <h3>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <path d="M12 16v-4M12 8h.01"></path>
-              </svg>
-              Résultats de l'analyse IA
-            </h3>
-            <button class="btn-new-analysis" (click)="resetAnalysis()">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="1 4 1 10 7 10"></polyline>
-                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-              </svg>
-              Nouvelle analyse
-            </button>
-          </div>
-
-          <!-- Accord ou désaccord -->
-          <div class="agreement-banner" [class.agree]="analysisResult.agreement" [class.disagree]="!analysisResult.agreement">
-            <svg *ngIf="analysisResult.agreement" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-            <svg *ngIf="!analysisResult.agreement" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-            </svg>
-            <span *ngIf="analysisResult.agreement">Les deux modèles sont en accord</span>
-            <span *ngIf="!analysisResult.agreement">⚠️ Désaccord entre les modèles - Vérification recommandée</span>
-          </div>
-
-          <!-- EfficientNet Results -->
-          <div class="model-result">
-            <h4>🧠 EfficientNet B0 (Classification)</h4>
-            <div class="diagnosis-main" [class.fracture]="analysisResult.fractured" [class.normal]="!analysisResult.fractured">
-              <svg *ngIf="analysisResult.fractured" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                <line x1="12" y1="9" x2="12" y2="13"></line>
-                <line x1="12" y1="17" x2="12.01" y2="17"></line>
-              </svg>
-              <svg *ngIf="!analysisResult.fractured" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-              <div>
-                <p class="diagnosis-text">{{analysisResult.efficientnet.prediction}}</p>
-                <div class="confidence-badge">
-                  Confiance : {{analysisResult.efficientnet.confidence}}%
-                </div>
-              </div>
-            </div>
-            <div class="probabilities">
-              <div class="prob-item">
-                <span>Probabilité Fracture</span>
-                <div class="prob-bar">
-                  <div class="prob-fill red" [style.width.%]="analysisResult.efficientnet.prob_fracture"></div>
-                </div>
-                <strong>{{analysisResult.efficientnet.prob_fracture}}%</strong>
-              </div>
-              <div class="prob-item">
-                <span>Probabilité Normal</span>
-                <div class="prob-bar">
-                  <div class="prob-fill green" [style.width.%]="analysisResult.efficientnet.prob_normal"></div>
-                </div>
-                <strong>{{analysisResult.efficientnet.prob_normal}}%</strong>
-              </div>
-            </div>
-          </div>
-
-          <!-- YOLO Results -->
-          <div class="model-result">
-            <h4>🎯 YOLOv8 (Détection et localisation)</h4>
-            <div class="yolo-summary">
-              <span class="detection-count">{{analysisResult.yolo.detections}} zone(s) détectée(s)</span>
-            </div>
-            <div class="yolo-zones" *ngIf="analysisResult.yolo.zones.length > 0">
-              <div class="zone-item" *ngFor="let zone of analysisResult.yolo.zones">
-                <span class="zone-label">{{zone.label}}</span>
-                <span class="zone-conf" [style.color]="zone.color">{{zone.confidence}}%</span>
-              </div>
-            </div>
-            <div class="no-detection" *ngIf="analysisResult.yolo.detections === 0">
-              <p>Aucune zone suspecte détectée</p>
-            </div>
-          </div>
-        </div>
-
-
-      </div>
-    </div>
-
-    <!-- Modal Plein écran -->
-    <div class="fullscreen-modal" *ngIf="isFullscreen" (click)="toggleFullscreen()">
-      <div class="fullscreen-content" (click)="$event.stopPropagation()">
-        <button class="btn-close-fullscreen" (click)="toggleFullscreen()">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
+      <div class="hero-right">
+        <div class="date-badge">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
           </svg>
-        </button>
-        <img [src]="analysisResult ? analysisResult.annotatedImage : selectedImage" alt="Vue plein écran" />
+          {{ today | titlecase }}
+        </div>
       </div>
     </div>
-  </main>
+
+    <!-- ── ANALYTICS SECTION ────────────────────────────────── -->
+    <div class="analytics-section">
+
+      <!-- Donut Chart -->
+      <div class="card donut-card">
+        <div class="card-header">
+          <h3>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
+              <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+              <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+            </svg>
+            Répartition globale
+          </h3>
+          <span class="card-sub">Vue d'ensemble</span>
+        </div>
+
+        <div class="donut-layout">
+          <!-- SVG Donut -->
+          <div class="donut-chart-wrap">
+            <svg viewBox="0 0 200 200" class="donut-chart-svg">
+              <!-- Background ring -->
+              <circle cx="100" cy="100" r="70" fill="none" stroke="#f1f5f9" stroke-width="22"/>
+
+              <!-- Patients -->
+              <circle cx="100" cy="100" r="70" fill="none"
+                      stroke="#3b82f6" stroke-width="22"
+                      [attr.stroke-dasharray]="getDonutDash(stats.patientsInscrits) + ' ' + (2 * 3.14159 * 70)"
+                      [attr.stroke-dashoffset]="getDonutOffset(0)"
+                      transform="rotate(-90 100 100)"
+                      class="donut-seg" stroke-linecap="round"/>
+
+              <!-- Analyses -->
+              <circle cx="100" cy="100" r="70" fill="none"
+                      stroke="#8b5cf6" stroke-width="22"
+                      [attr.stroke-dasharray]="getDonutDash(stats.totalExamens) + ' ' + (2 * 3.14159 * 70)"
+                      [attr.stroke-dashoffset]="getDonutOffset(stats.patientsInscrits)"
+                      transform="rotate(-90 100 100)"
+                      class="donut-seg" stroke-linecap="round"/>
+
+              <!-- Anomalies -->
+              <circle cx="100" cy="100" r="70" fill="none"
+                      stroke="#f59e0b" stroke-width="22"
+                      [attr.stroke-dasharray]="getDonutDash(stats.anomaliesDetectees) + ' ' + (2 * 3.14159 * 70)"
+                      [attr.stroke-dashoffset]="getDonutOffset(stats.patientsInscrits + stats.totalExamens)"
+                      transform="rotate(-90 100 100)"
+                      class="donut-seg" stroke-linecap="round"/>
+
+              <!-- Validés -->
+              <circle cx="100" cy="100" r="70" fill="none"
+                      stroke="#10b981" stroke-width="22"
+                      [attr.stroke-dasharray]="getDonutDash(stats.valides) + ' ' + (2 * 3.14159 * 70)"
+                      [attr.stroke-dashoffset]="getDonutOffset(stats.patientsInscrits + stats.totalExamens + stats.anomaliesDetectees)"
+                      transform="rotate(-90 100 100)"
+                      class="donut-seg" stroke-linecap="round"/>
+
+              <!-- Centre -->
+              <text x="100" y="93" text-anchor="middle" font-size="28" font-weight="800" fill="#1e293b">{{ donutTotal }}</text>
+              <text x="100" y="112" text-anchor="middle" font-size="11" fill="#94a3b8">Total</text>
+            </svg>
+          </div>
+
+          <!-- Légende -->
+          <div class="donut-legend-list">
+            <div class="donut-legend-item">
+              <div class="legend-color-bar" style="background:#3b82f6;"></div>
+              <div class="legend-info">
+                <span class="legend-cat">Patients</span>
+                <span class="legend-pct">{{ getPct(stats.patientsInscrits) }}%</span>
+              </div>
+              <span class="legend-val">{{ stats.patientsInscrits }}</span>
+            </div>
+            <div class="donut-legend-item">
+              <div class="legend-color-bar" style="background:#8b5cf6;"></div>
+              <div class="legend-info">
+                <span class="legend-cat">Analyses</span>
+                <span class="legend-pct">{{ getPct(stats.totalExamens) }}%</span>
+              </div>
+              <span class="legend-val">{{ stats.totalExamens }}</span>
+            </div>
+            <div class="donut-legend-item">
+              <div class="legend-color-bar" style="background:#f59e0b;"></div>
+              <div class="legend-info">
+                <span class="legend-cat">Anomalies</span>
+                <span class="legend-pct">{{ getPct(stats.anomaliesDetectees) }}%</span>
+              </div>
+              <span class="legend-val">{{ stats.anomaliesDetectees }}</span>
+            </div>
+            <div class="donut-legend-item">
+              <div class="legend-color-bar" style="background:#10b981;"></div>
+              <div class="legend-info">
+                <span class="legend-cat">Validés</span>
+                <span class="legend-pct">{{ getPct(stats.valides) }}%</span>
+              </div>
+              <span class="legend-val">{{ stats.valides }}</span>
+            </div>
+            <div class="donut-legend-item">
+              <div class="legend-color-bar" style="background:#ef4444;"></div>
+              <div class="legend-info">
+                <span class="legend-cat">En attente</span>
+                <span class="legend-pct">{{ getPct(stats.enAttente) }}%</span>
+              </div>
+              <span class="legend-val">{{ stats.enAttente }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Line Chart -->
+      <div class="card line-card">
+        <div class="card-header">
+          <h3>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            Évolution des analyses
+          </h3>
+          <div class="filter-tabs">
+            <button [class.active]="lineFilter==='week'"   (click)="setFilter('week')">Sem.</button>
+            <button [class.active]="lineFilter==='month'"  (click)="setFilter('month')">Mois</button>
+            <button [class.active]="lineFilter==='year'"   (click)="setFilter('year')">Année</button>
+          </div>
+        </div>
+
+        <div class="line-chart-legend">
+          <span class="lc-dot" style="background:#3b82f6;"></span> Analyses
+          <span class="lc-dot ml" style="background:#10b981;"></span> Fractures
+        </div>
+
+        <div class="line-chart-wrap">
+          <svg viewBox="0 0 400 160" preserveAspectRatio="none" class="line-chart-svg">
+            <defs>
+              <linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.18"/>
+                <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#10b981" stop-opacity="0.15"/>
+                <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <!-- Grid -->
+            <line x1="0" y1="40"  x2="400" y2="40"  stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="0" y1="80"  x2="400" y2="80"  stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="0" y1="120" x2="400" y2="120" stroke="#f1f5f9" stroke-width="1"/>
+            <!-- Zone analyses -->
+            <path [attr.d]="linePathFill(lineData1)" fill="url(#lg1)"/>
+            <!-- Courbe analyses -->
+            <path [attr.d]="linePath(lineData1)" fill="none" stroke="#3b82f6" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round" class="line-anim"/>
+            <!-- Zone fractures -->
+            <path [attr.d]="linePathFill(lineData2)" fill="url(#lg2)"/>
+            <!-- Courbe fractures -->
+            <path [attr.d]="linePath(lineData2)" fill="none" stroke="#10b981" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round" class="line-anim"/>
+            <!-- Points analyses -->
+            <circle *ngFor="let p of linePoints1" [attr.cx]="p.x" [attr.cy]="p.y" r="4"
+                    fill="white" stroke="#3b82f6" stroke-width="2" class="line-dot"/>
+            <!-- Points fractures -->
+            <circle *ngFor="let p of linePoints2" [attr.cx]="p.x" [attr.cy]="p.y" r="4"
+                    fill="white" stroke="#10b981" stroke-width="2" class="line-dot"/>
+          </svg>
+          <div class="line-labels">
+            <span *ngFor="let l of lineLabels">{{ l }}</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── MILIEU : Analyses récentes ──────────────────────── -->
+    <div class="middle-full">
+
+      <!-- Analyses récentes -->
+      <div class="card">
+        <div class="card-header">
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
+              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            Analyses récentes
+          </h3>
+          <a routerLink="/historique" class="see-all">Voir tout →</a>
+        </div>
+
+        <div class="empty-state" *ngIf="upcomingAppointments.length === 0">
+          <div style="font-size:36px;margin-bottom:8px;">🩻</div>
+          <p>Aucune analyse récente</p>
+        </div>
+
+        <div class="appointment-list" *ngIf="upcomingAppointments.length > 0">
+          <div class="appointment-item" *ngFor="let a of upcomingAppointments">
+            <div class="appt-time">{{ a.time }}</div>
+            <div class="appt-avatar" [style.background]="getAvatarColor(a.patient)">
+              {{ getInitials(a.patient) }}
+            </div>
+            <div class="appt-info">
+              <div class="appt-name">{{ a.patient }}</div>
+              <div class="appt-type">{{ a.type }}</div>
+            </div>
+            <span [class]="'appt-badge ' + (a.type === 'Urgent' ? 'badge-urgent' : 'badge-confirmed')">
+              {{ a.type === 'Urgent' ? 'Urgent' : 'Confirmé' }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── BAS : 2 cartes ────────────────────────────────────── -->
+    <div class="bottom-grid-2">
+    <!-- ── BAS : Derniers patients ──────────────────────────── -->
+    <div class="bottom-full">
+
+      <!-- Derniers patients -->
+      <div class="card" style="width:100%">
+        <div class="card-header">
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+            </svg>
+            Derniers patients
+          </h3>
+          <a routerLink="/patients" class="see-all">Voir tout →</a>
+        </div>
+
+        <div class="empty-state" *ngIf="recentPatients.length === 0">
+          <div style="font-size:36px;margin-bottom:8px;">👤</div>
+          <p>Aucun patient enregistré</p>
+        </div>
+
+        <div class="patient-list" *ngIf="recentPatients.length > 0">
+          <div class="patient-row" *ngFor="let p of recentPatients" [routerLink]="['/patients', p.id]">
+            <div class="patient-avatar" [style.background]="getAvatarColor(p.name)">
+              {{ getInitials(p.name) }}
+            </div>
+            <div class="patient-info">
+              <div class="patient-name">{{ p.name }}</div>
+              <div class="patient-meta">{{ p.status }} · {{ p.lastVisit }}</div>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
 </div>

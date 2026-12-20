@@ -1,22 +1,26 @@
 <div class="profile-layout">
   <!-- Sidebar -->
   <app-sidebar></app-sidebar>
+  <app-topbar></app-topbar>
 
   <!-- Main Content -->
   <main class="main-content">
     <div class="page-header">
-      <h1>Gestion de profil</h1>
-      <p>Mettez à jour vos informations personnelles et professionnelles</p>
+      <h1>{{ 'PROFILE.TITLE' | translate }}</h1>
+      <p>{{ 'PROFILE.SUBTITLE' | translate }}</p>
     </div>
 
     <div class="content-grid">
       <!-- Carte de Profil -->
       <div class="profile-card">
-        <h3>Carte de Profil</h3>
+        <h3>{{ 'PROFILE.TITLE' | translate }}</h3>
         
         <div class="photo-section">
           <div class="photo-container">
-            <img [src]="photoPreview || 'https://via.placeholder.com/150'" alt="Photo de profil" />
+            <img 
+              [src]="photoPreview || 'https://via.placeholder.com/150'" 
+              [alt]="'PROFILE.CHANGE_PHOTO' | translate"
+            />
           </div>
           <input
             type="file"
@@ -26,51 +30,51 @@
             style="display: none"
           />
           <button type="button" class="btn-upload" (click)="fileInput.click()">
-            Changer la photo
+            📷 {{ 'PROFILE.CHANGE_PHOTO' | translate }}
           </button>
         </div>
 
         <div class="form-group">
-          <label>Nom complet</label>
+          <label>{{ 'PROFILE.FIRST_NAME' | translate }} / {{ 'PROFILE.LAST_NAME' | translate }}</label>
           <input type="text" [(ngModel)]="profile.fullName" [disabled]="!editMode" />
         </div>
 
         <div class="form-group">
-          <label>Spécialité</label>
+          <label>{{ 'PROFILE.SPECIALTY' | translate }}</label>
           <input type="text" [(ngModel)]="profile.speciality" [disabled]="!editMode" />
         </div>
 
         <div class="form-group">
-          <label>Numéro RPPS / Licence</label>
+          <label>RPPS / {{ 'COMMON.LICENSE' | translate }}</label>
           <input type="text" [(ngModel)]="profile.rpps" [disabled]="!editMode" />
         </div>
 
         <div class="form-group">
-          <label>Email</label>
+          <label>{{ 'PROFILE.EMAIL' | translate }}</label>
           <input type="email" [(ngModel)]="profile.email" [disabled]="!editMode" />
         </div>
 
         <div class="form-group">
-          <label>Téléphone</label>
+          <label>{{ 'PATIENTS.PHONE' | translate }}</label>
           <input type="tel" [(ngModel)]="profile.phone" [disabled]="!editMode" />
         </div>
 
         <div class="form-group">
-          <label>Adresse de la clinique</label>
+          <label>{{ 'COMMON.ADDRESS' | translate }}</label>
           <input type="text" [(ngModel)]="profile.address" [disabled]="!editMode" />
         </div>
 
         <button type="button" *ngIf="!editMode" class="btn-edit" (click)="editMode = true">
-          Modifier les informations
+          {{ 'COMMON.EDIT' | translate }}
         </button>
       </div>
 
       <!-- Sécurité -->
       <div class="security-card">
-        <h3>Sécurité</h3>
+        <h3>{{ 'PROFILE.SECURITY' | translate }}</h3>
 
         <div class="form-group">
-          <label>Mot de passe actuel</label>
+          <label>{{ 'PROFILE.CURRENT_PASSWORD' | translate }}</label>
           <div class="password-input">
             <input
               [type]="showCurrentPassword ? 'text' : 'password'"
@@ -91,29 +95,29 @@
         </div>
 
         <div class="form-group">
-          <label>Nouveau mot de passe</label>
+          <label>{{ 'PROFILE.NEW_PASSWORD' | translate }}</label>
           <input
             type="password"
             [(ngModel)]="newPassword"
-            placeholder="Laisser vide pour ne pas changer"
+            [placeholder]="'PROFILE.NEW_PASSWORD_PLACEHOLDER' | translate"
           />
         </div>
 
         <div class="form-group">
-          <label>Confirmer le nouveau mot de passe</label>
+          <label>{{ 'PROFILE.CONFIRM_PASSWORD' | translate }}</label>
           <input
             type="password"
             [(ngModel)]="confirmPassword"
-            placeholder="Confirmer le nouveau mot de passe"
+            [placeholder]="'PROFILE.CONFIRM_PASSWORD_PLACEHOLDER' | translate"
           />
         </div>
       </div>
     </div>
 
     <div class="action-bar">
-      <button type="button" class="btn-secondary" (click)="cancel()">Annuler</button>
+      <button type="button" class="btn-secondary" (click)="cancel()">{{ 'COMMON.CANCEL' | translate }}</button>
       <button type="button" class="btn-primary" (click)="saveProfile()">
-        Enregistrer les modifications
+        {{ 'PROFILE.SAVE' | translate }}
       </button>
     </div>
   </main>

@@ -1,0 +1,181 @@
+<app-sidebar></app-sidebar>
+<div class="main-content">
+
+  <!-- Loading -->
+  <div class="loading-state" *ngIf="loading">
+      <div class="spinner"></div>
+      <p>Chargement du dossier...</p>
+    </div>
+
+    <ng-container *ngIf="!loading && patient">
+
+      <!-- Header -->
+      <div class="page-header">
+        <div class="header-left">
+          <button class="btn-back" (click)="back()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            Patients
+          </button>
+          <div class="patient-title">
+            <div class="avatar">{{ patient.first_name[0] }}{{ patient.last_name[0] }}</div>
+            <div>
+              <h1>{{ patient.first_name }} {{ patient.last_name }}</h1>
+              <p>Dossier créé le {{ formatDate(patient.created_at) }}</p>
+            </div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="btn-secondary" (click)="startEdit()" *ngIf="!editing">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+            Modifier
+          </button>
+          <button class="btn-primary" (click)="newExamen()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Nouvel examen
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button [class.active]="activeTab === 'dossier'" (click)="activeTab = 'dossier'">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          Dossier médical
+        </button>
+        <button [class.active]="activeTab === 'examens'" (click)="activeTab = 'examens'">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+          </svg>
+          Examens ({{ (patient.examens || []).length }})
+        </button>
+      </div>
+
+      <!-- TAB : Dossier médical -->
+      <div *ngIf="activeTab === 'dossier'">
+
+        <!-- Mode lecture -->
+        <div class="info-grid" *ngIf="!editing">
+          <div class="info-card">
+            <h3>Informations personnelles</h3>
+            <div class="info-row"><span class="lbl">Prénom</span><span class="val">{{ patient.first_name }}</span></div>
+            <div class="info-row"><span class="lbl">Nom</span><span class="val">{{ patient.last_name }}</span></div>
+            <div class="info-row"><span class="lbl">Date de naissance</span><span class="val">{{ formatDate(patient.date_naissance) }}</span></div>
+            <div class="info-row"><span class="lbl">Âge</span><span class="val">{{ getAge(patient.date_naissance) }}</span></div>
+            <div class="info-row"><span class="lbl">Sexe</span>
+              <span class="val">{{ patient.sexe === 'M' ? 'Masculin' : patient.sexe === 'F' ? 'Féminin' : '—' }}</span>
+            </div>
+          </div>
+
+          <div class="info-card">
+            <h3>Coordonnées</h3>
+            <div class="info-row"><span class="lbl">Téléphone</span><span class="val">{{ patient.telephone || '—' }}</span></div>
+            <div class="info-row"><span class="lbl">Adresse</span><span class="val">{{ patient.adresse || '—' }}</span></div>
+          </div>
+
+          <div class="info-card full-width">
+            <h3>Antécédents médicaux</h3>
+            <div class="antecedents-text" *ngIf="patient.antecedents">{{ patient.antecedents }}</div>
+            <div class="antecedents-empty" *ngIf="!patient.antecedents">Aucun antécédent renseigné</div>
+          </div>
+        </div>
+
+        <!-- Mode édition -->
+        <div class="edit-form" *ngIf="editing">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Prénom *</label>
+              <input type="text" [(ngModel)]="editData.first_name" name="fn">
+            </div>
+            <div class="form-group">
+              <label>Nom *</label>
+              <input type="text" [(ngModel)]="editData.last_name" name="ln">
+            </div>
+            <div class="form-group">
+              <label>Date de naissance</label>
+              <input type="date" [(ngModel)]="editData.date_naissance" name="dob">
+            </div>
+            <div class="form-group">
+              <label>Sexe</label>
+              <select [(ngModel)]="editData.sexe" name="sexe">
+                <option value="">—</option>
+                <option value="M">Masculin</option>
+                <option value="F">Féminin</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Téléphone</label>
+              <input type="tel" [(ngModel)]="editData.telephone" name="tel">
+            </div>
+            <div class="form-group">
+              <label>Adresse</label>
+              <input type="text" [(ngModel)]="editData.adresse" name="adr">
+            </div>
+            <div class="form-group full-width">
+              <label>Antécédents médicaux</label>
+              <textarea [(ngModel)]="editData.antecedents" name="ant" rows="4"></textarea>
+            </div>
+          </div>
+          <div class="edit-actions">
+            <button class="btn-cancel" (click)="cancelEdit()">Annuler</button>
+            <button class="btn-primary" (click)="saveEdit()" [disabled]="saving">
+              {{ saving ? 'Enregistrement...' : 'Sauvegarder' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB : Examens -->
+      <div *ngIf="activeTab === 'examens'">
+        <div class="examens-header">
+          <p>Historique complet des examens radiologiques</p>
+          <button class="btn-primary" (click)="newExamen()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Nouvel examen
+          </button>
+        </div>
+
+        <div class="empty-state" *ngIf="(patient.examens || []).length === 0">
+          <div class="empty-icon">🩻</div>
+          <h3>Aucun examen</h3>
+          <p>Ce patient n'a pas encore d'examen radiologique.</p>
+          <button class="btn-primary" (click)="newExamen()">Créer le premier examen</button>
+        </div>
+
+        <div class="examens-list" *ngIf="(patient.examens || []).length > 0">
+          <div class="examen-row" *ngFor="let e of patient.examens" (click)="viewExamen(e.id)">
+            <div class="examen-icon">🩻</div>
+            <div class="examen-info">
+              <div class="examen-title">{{ e.partie_corps || 'Radiographie' }}</div>
+              <div class="examen-meta">{{ formatDate(e.date_examen) }} · Créé le {{ formatDate(e.created_at) }}</div>
+            </div>
+            <div class="examen-badges">
+              <span class="badge-urgent" *ngIf="e.urgent">🔴 Urgent</span>
+              <span [class]="'badge ' + (statusColors[e.statut] || 'badge-gray')">
+                {{ statusLabels[e.statut] || e.statut }}
+              </span>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+    </ng-container>
+  </div>

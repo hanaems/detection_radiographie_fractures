@@ -10,6 +10,7 @@ interface AuthResponse {
     email: string;
     first_name: string;
     last_name: string;
+    role?: string;
   };
 }
 
@@ -55,6 +56,7 @@ export class AuthService {
       tap(response => {
         this.saveToken(response.token);
         localStorage.setItem('userId', response.user.id.toString());
+        localStorage.setItem('userRole', response.user.role || 'doctor');
       })
     );
   }
