@@ -17,8 +17,9 @@ SYSTEM_INSTRUCTION = """Tu es un assistant médical spécialisé en radiologie e
 
 class GeminiService:
 
-    def send_message_simple(self, message: str, history: list = None) -> str:
-        """Envoie un message simple à Gemini et retourne la réponse."""
+    def send_message_simple(self, message: str, history: list = None, images: list = None) -> str:
+        """Envoie un message à Gemini avec support image Vision."""
+        import base64 as b64mod
         try:
             contents = []
 
@@ -31,11 +32,31 @@ class GeminiService:
                                for p in h["parts"]]
                     ))
 
-            # Ajouter le message actuel
-            contents.append(types.Content(
-                role="user",
-                parts=[types.Part(text=message)]
-            ))
+            # Construire les parts du message actuel
+            current_parts = []
+
+            # Ajouter les images si présentes
+            if images:
+                for img_b64 in images:
+                    try:
+                        raw = img_b64.split(",")[1] if "," in img_b64 else img_b64
+                        img_bytes = b64mod.b64decode(raw)
+                        buf_in = io.BytesIO(img_bytes)
+                        pil_img = Image.open(buf_in).convert("RGB")
+                        buf_out = io.BytesIO()
+                        pil_img.save(buf_out, format="JPEG", quality=80)
+                        current_parts.append(types.Part(
+                            inline_data=types.Blob(
+                                mime_type="image/jpeg",
+                                data=buf_out.getvalue()
+                            )
+                        ))
+                    except Exception as ie:
+                        print(f"⚠️ Image skip: {ie}")
+
+            current_parts.append(types.Part(text=message))
+
+            contents.append(types.Content(role="user", parts=current_parts))
 
             response = client.models.generate_content(
                 model=MODEL_NAME,
@@ -53,8 +74,8 @@ class GeminiService:
             raise e
 
     def send_message(self, chat_session, message: str, images: list = None) -> str:
-        """Compatibilité avec l'ancien code — utilise send_message_simple."""
-        return self.send_message_simple(message)
+        """Compatibilité — utilise send_message_simple."""
+        return self.send_message_simple(message, images=images)
 
     def create_chat_session(self, history: list = None):
         """Retourne l'historique pour compatibilité."""
@@ -125,6 +146,35 @@ Question du médecin : {question or "Présente-toi et résume ce que tu as analy
 
 Réponds en français de façon concise et professionnelle. Si fracture détectée et protocoles fournis ci-dessus, intègre-les naturellement dans ta réponse."""
 
+        # Envoyer avec l'image � Gemini Vision
+        try:
+            import base64 as b64mod
+            if image_base64:
+                raw = image_base64.split(",")[1] if "," in image_base64 else image_base64
+                img_bytes = b64mod.b64decode(raw)
+                buf_in = io.BytesIO(img_bytes)
+                pil_img = Image.open(buf_in).convert("RGB")
+                buf_out = io.BytesIO()
+                pil_img.save(buf_out, format="JPEG", quality=80)
+                jpeg_bytes = buf_out.getvalue()
+                contents = [
+                    types.Content(role="user", parts=[
+                        types.Part(inline_data=types.Blob(mime_type="image/jpeg", data=jpeg_bytes)),
+                        types.Part(text=prompt)
+                    ])
+                ]
+                response = client.models.generate_content(
+                    model=MODEL_NAME,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_INSTRUCTION,
+                        temperature=0.4,
+                        max_output_tokens=512,
+                    )
+                )
+                return response.text
+        except Exception as img_e:
+            print(f"?? Vision failed, fallback text: {img_e}")
         return self.send_message_simple(prompt)
 
 
@@ -166,3 +216,4 @@ Réponds en français de façon concise et professionnelle. Si fracture détect�
 
 # Instance globale
 gemini_service = GeminiService()
+

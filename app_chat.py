@@ -123,7 +123,9 @@ def send_message_to_conversation(
     # Créer session chat avec historique
     try:
         print("🤖 Appel Gemini...")
-        response_text = gemini_service.send_message_simple(data.content, history)
+        # Extraire les images base64 du message actuel
+        msg_images = data.images if data.images else []
+        response_text = gemini_service.send_message_simple(data.content, history, images=msg_images)
         print(f"✅ Réponse Gemini reçue ({len(response_text)} caractères)")
     except Exception as e:
         # Supprimer le message utilisateur si erreur
@@ -208,12 +210,14 @@ def chat_analyze_context(data: ChatAnalyzeRequest, user_id: int = Query(...), db
     except Exception as e:
         raise HTTPException(500, f"Erreur Gemini API : {str(e)}")
     
-    # Créer une nouvelle conversation liée à l'examen
+    # Créer une nouvelle conversation liée à l'examen — titre avec nom patient
+    patient_name = f"{examen.patient.first_name} {examen.patient.last_name}" if examen.patient else "Patient"
+    partie = examen.partie_corps or "Radiographie"
     conv = Conversation(
         user_id=user_id,
         patient_id=examen.patient_id,
         examen_id=examen.id,
-        title=f"Analyse examen #{examen.id}"
+        title=f"{patient_name} — {partie}"
     )
     db.add(conv)
     db.commit()
