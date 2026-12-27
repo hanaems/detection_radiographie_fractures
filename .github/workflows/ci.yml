@@ -137,3 +137,28 @@ jobs:
           file: ./Dockerfile.backend
           push: false
           tags: fractureai-backend:ci-test
+
+  terraform-ci:
+    name: Validation Terraform (infra/)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupération du code source
+        uses: actions/checkout@v4
+
+      - name: Configuration de Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.9"
+
+      - name: Vérification du formatage (terraform fmt)
+        working-directory: infra
+        run: terraform fmt -check -recursive
+
+      - name: Initialisation sans backend (terraform init)
+        working-directory: infra
+        run: terraform init -backend=false
+
+      - name: Validation de la configuration (terraform validate)
+        working-directory: infra
+        run: terraform validate
