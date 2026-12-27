@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 from datetime import datetime, date
-from typing import Optional
+from typing import Optional, List
 import torch, torch.nn as nn
 from torchvision import models, transforms
 from PIL import Image, ImageDraw

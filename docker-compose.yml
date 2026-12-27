@@ -1,0 +1,88 @@
+services:
+  # ════════════════════════════════════════════════════════════════════════════
+  # 1. Base de données PostgreSQL
+  # ════════════════════════════════════════════════════════════════════════════
+  db:
+    image: postgres:16-alpine
+    container_name: fractureai-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-fracture_detection}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - fractureai-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-fracture_detection}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # 2. Backend FastAPI + Service IA (EfficientNet B0, YOLOv8, Grad-CAM, RAG, Gemini)
+  # ════════════════════════════════════════════════════════════════════════════
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: fractureai-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./models:/app/models:ro
+      - ./chroma_db:/app/chroma_db
+      - ./correction_dataset:/app/correction_dataset
+      - uploads_data:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - fractureai-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/openapi.json > /dev/null || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # 3. Frontend Angular + Nginx
+  # ════════════════════════════════════════════════════════════════════════════
+  frontend:
+    build:
+      context: ./fracture-frontend
+      dockerfile: Dockerfile
+    container_name: fractureai-frontend
+    restart: unless-stopped
+    ports:
+      - "4200:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - fractureai-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:80/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  fractureai-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  uploads_data:
