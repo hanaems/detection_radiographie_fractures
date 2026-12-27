@@ -1,0 +1,164 @@
+name: CI — FractureAI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-ci:
+    name: Backend Python (Syntaxe & Tests)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupération du code source
+        uses: actions/checkout@v4
+
+      - name: Configuration de Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Création d'un config.py de test (sans secrets)
+        run: |
+          if [ ! -f config.py ]; then
+            cat << 'EOF' > config.py
+          import os
+          class Settings:
+              DB_HOST = os.getenv("DB_HOST", "localhost")
+              DB_PORT = int(os.getenv("DB_PORT", 5432))
+              DB_USER = os.getenv("DB_USER", "postgres")
+              DB_PASSWORD = os.getenv("DB_PASSWORD", "test")
+              DB_NAME = os.getenv("DB_NAME", "fracture_detection")
+              DATABASE_URL = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+              SECRET_KEY = os.getenv("SECRET_KEY", "ci-test-secret-key")
+              ALGORITHM = "HS256"
+              ACCESS_TOKEN_EXPIRE_MINUTES = 30
+              UPLOAD_DIR = "uploads"
+              MAX_UPLOAD_SIZE = 10 * 1024 * 1024
+              GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+          settings = Settings()
+          EOF
+          fi
+
+      - name: Installation des dépendances de test
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest bcrypt "python-jose[cryptography]" python-dotenv pillow
+
+      - name: Vérification de la syntaxe Python
+        run: |
+          python -m py_compile app.py app_chat.py auth.py database.py gemini_service.py rag_service.py rag_setup.py correction_service.py treatment_protocols.py create_tables.py
+
+      - name: Exécution des tests unitaires (pytest)
+        run: |
+          pytest tests/ -v
+
+  frontend-ci:
+    name: Frontend Angular (Build Production)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: fracture-frontend
+
+    steps:
+      - name: Récupération du code source
+        uses: actions/checkout@v4
+
+      - name: Configuration de Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: fracture-frontend/package-lock.json
+
+      - name: Installation des dépendances npm
+        run: npm ci --legacy-peer-deps
+
+      - name: Build de production Angular
+        run: npm run build
+
+  docker-build-ci:
+    name: Validation Docker & Compose
+    runs-on: ubuntu-latest
+    needs: [backend-ci, frontend-ci]
+
+    steps:
+      - name: Récupération du code source
+        uses: actions/checkout@v4
+
+      - name: Préparation fichiers de configuration pour build CI
+        run: |
+          cp .env.example .env
+          if [ ! -f config.py ]; then
+            cat << 'EOF' > config.py
+          import os
+          class Settings:
+              DB_HOST = os.getenv("DB_HOST", "db")
+              DB_PORT = int(os.getenv("DB_PORT", 5432))
+              DB_USER = os.getenv("DB_USER", "postgres")
+              DB_PASSWORD = os.getenv("DB_PASSWORD", "test")
+              DB_NAME = os.getenv("DB_NAME", "fracture_detection")
+              DATABASE_URL = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+              SECRET_KEY = os.getenv("SECRET_KEY", "ci-test-secret-key")
+              ALGORITHM = "HS256"
+              ACCESS_TOKEN_EXPIRE_MINUTES = 30
+              UPLOAD_DIR = "uploads"
+              MAX_UPLOAD_SIZE = 10 * 1024 * 1024
+              GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+          settings = Settings()
+          EOF
+          fi
+
+      - name: Validation de docker-compose.yml
+        run: docker compose config -q
+
+      - name: Configuration Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image Docker Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./fracture-frontend
+          file: ./fracture-frontend/Dockerfile
+          push: false
+          tags: fractureai-frontend:ci-test
+
+      - name: Build image Docker Backend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.backend
+          push: false
+          tags: fractureai-backend:ci-test
+
+  terraform-ci:
+    name: Validation Terraform (infra/)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupération du code source
+        uses: actions/checkout@v4
+
+      - name: Configuration de Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "~1.9"
+
+      - name: Vérification du formatage (terraform fmt)
+        working-directory: infra
+        run: terraform fmt -check -recursive
+
+      - name: Initialisation sans backend (terraform init)
+        working-directory: infra
+        run: terraform init -backend=false
+
+      - name: Validation de la configuration (terraform validate)
+        working-directory: infra
+        run: terraform validate
