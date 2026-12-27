@@ -1,0 +1,27 @@
+# Git & Documentation
+.git
+.gitignore
+*.md
+*.docx
+.vscode
+.idea
+
+# Environnements & Secrets
+.env
+.env.local
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+env/
+venv/
+
+# Frontend (conteneurisé séparément)
+fracture-frontend/
+
+# Données montées par volumes Docker
+uploads/
+correction_dataset/
+chroma_db/
+models/
+docs/

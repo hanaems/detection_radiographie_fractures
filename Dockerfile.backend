@@ -1,0 +1,43 @@
+# ==============================================================================
+# Backend FastAPI + Service IA (EfficientNet B0, YOLOv8, Grad-CAM, RAG, Gemini)
+# ==============================================================================
+FROM python:3.11-slim
+
+# Variables d'environnement Python
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# Dépendances système nécessaires pour OpenCV, PyTorch, PostgreSQL et healthcheck
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    libgomp1 \
+    libpq-dev \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Installer les dépendances Python en premier (cache Docker)
+COPY requirements.txt .
+RUN pip install --upgrade pip && \
+    pip install -r requirements.txt && \
+    pip install "psycopg[binary]>=3.1.0"
+
+# Nouveau SDK Google GenAI utilisé par gemini_service.py (from google import genai)
+RUN pip install --no-cache-dir "google-genai>=1.0.0"
+
+# Copier le code applicatif backend et IA
+COPY app.py app_chat.py auth.py config.py database.py \
+     gemini_service.py rag_service.py rag_setup.py \
+     correction_service.py treatment_protocols.py \
+     create_tables.py ./
+
+# Créer les répertoires persistants (montés en volumes dans docker-compose)
+RUN mkdir -p /app/models /app/chroma_db /app/correction_dataset /app/uploads
+
+EXPOSE 8000
+
+# Créer les tables si absentes puis démarrer FastAPI avec Uvicorn
+CMD ["sh", "-c", "python create_tables.py && uvicorn app:app --host 0.0.0.0 --port 8000"]
